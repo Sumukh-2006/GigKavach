@@ -1,170 +1,78 @@
-# 🛡️ GigKavach: Zero-Touch Parametric Income Protection
+<div align="center">
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img src="docs/assets/banner-light.svg" width="100%" alt="GigKavach: Bad weather shouldn’t cost a day’s pay.">
+</picture>
 
-## 📋 Table of Contents
-1. [🧠 Project Overview](#-1-project-title--description)
-2. [🛠 Tech Stack](#-2-tech-stack)
-3. [🌐 Live Demo (AWS EC2)](#-3-live-demo-aws-ec2)
-4. [🎥 Demo Video](#-4-demo-video)
-5. [📸 Screenshots](#-5-screenshots)
-6. [🚀 One-Command Setup](#-6-one-command-setup-master-suite)
-7. [🧩 Local Setup (Failsafe)](#-7-local-setup-failsafe)
-8. [🧪 API Endpoints](#-8-api-endpoints)
-9. [🧱 Project Structure](#-9-project-structure)
-10. [✨ Key Features](#-10-key-features)
-11. [⚠️ Troubleshooting](#-11-troubleshooting)
-12. [👥 Team Details](#-12-team-details)
+<br><br>
 
----
+<img src="https://img.shields.io/badge/React_19-0b7ea4?style=flat-square&logo=react&logoColor=white" alt="React 19">
+<img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
+<img src="https://img.shields.io/badge/XGBoost-ff6b35?style=flat-square" alt="XGBoost">
+<img src="https://img.shields.io/badge/WhatsApp_bot-128C7E?style=flat-square&logo=whatsapp&logoColor=white" alt="WhatsApp bot">
+<img src="https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white" alt="Leaflet">
 
-## 🧠 1. Project Title + Description
+</div>
 
-# 🚀 GigKavach
+## Watch it in under a minute
 
-**GigKavach** is an AI-powered parametric income protection platform designed for India's 10M+ gig workers (Zomato/Swiggy partners).
+https://github.com/user-attachments/assets/10e169a8-54ff-413e-a64b-da05dfd79e44
 
-- **The Problem**: External disruptions (heavy rain, heatwaves, traffic gridlocks) can wipe out 20-30% of a worker's monthly income. Traditional insurance is too slow and complex.
-- **The Solution**: We automatically detect disruption events using a real-time **Disruption Composite Index (DCI)** at the pin-code level. 
-- **The Magic**: If the DCI crosses a threshold, payouts are calculated via **XGBoost ML** and sent to the worker's UPI by midnight — **zero claims required.**
+## What it does
 
----
+When heavy rain, extreme heat or gridlock hits, delivery workers lose income and have no simple way to claim it back. GigKavach watches conditions area by area and starts a payout **automatically**. The worker never fills in a claim form.
 
-## 🛠 2. Tech Stack
+<table>
+  <tr>
+    <td width="33%" valign="top"><h3>1. Detect</h3>A Disruption Composite Index (DCI) rates how bad conditions are in each pin code.</td>
+    <td width="33%" valign="top"><h3>2. Check</h3>Models look for fake locations, device farms and groups claiming together.</td>
+    <td width="33%" valign="top"><h3>3. Pay</h3>A model works out a fair amount from recent earnings, then sends it over UPI.</td>
+  </tr>
+</table>
 
-**Frontend:**
-- React 19 (Vite), TypeScript, Tailwind CSS
-- Leaflet.js (Maps), Recharts (Charts)
+## Inside the app
 
-**Backend (Python):**
-- FastAPI, Uvicorn, Pydantic, APScheduler
-- PostgreSQL (psycopg2), Redis (Mock/Caching)
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screen-1.png" alt="Map of affected areas"><br><b>Live map</b> of affected areas</td>
+    <td width="50%"><img src="docs/assets/screen-2.png" alt="Fraud operations screen"><br><b>Fraud checks</b> with reasons</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/screen-3.png" alt="Analytics screen"><br><b>Analytics</b> on premiums and payouts</td>
+    <td><img src="docs/assets/screen-4.png" alt="Payouts screen"><br><b>Payouts</b> from trigger to transfer</td>
+  </tr>
+</table>
 
-**AI/ML:**
-- XGBoost v3 (Adaptive Multiplier), Scikit-learn (Isolation Forest), HuggingFace NLP
+<sub>Shown with the app's built-in sample data.</sub>
 
-**Infrastructure & Integrations:**
-- **Cloud**: AWS EC2 (Ubuntu 24.04 LTS)
-- **Messaging**: Twilio (WhatsApp/Node.js)
-- **Payments**: Razorpay (UPI Payouts)
-- **Data**: Tomorrow.io (Weather), AQICN (Air Quality), OpenStreetMap
+## How it works
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
+  <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then WhatsApp and UPI">
+</picture>
 
-## 🌐 3. Live Demo (AWS EC2)
+If a live feed fails, the score engine falls back to backup data, news signals and the last known reading.
 
-The entire GigKavach ecosystem is hosted on a unified **AWS EC2 Production Server**.
-
-- **🎨 Frontend Dashboard**: [http://13.51.165.52:3000](http://13.51.165.52:3000)
-- **🐍 Backend API Docs**: [http://13.51.165.52:8000/docs](http://13.51.165.52:8000/docs)
-- **📱 WhatsApp Bot**: Port 3001 (Internal Communication)
-- To chat with our agent send `HELP` to `+91 8792525542`
-
----
-
-## 🎥 4. Demo Video
-
-[Click here to watch the full GigKavach walkthrough](https://1drv.ms/v/c/7bd7439be05079b7/IQDJxlimakBJQKvXDtoXzXlvAb_rSXevm4Kt59nV4PIHC6E?e=PCydFh)
-
----
-
-## 📸 5. Screenshots
-
-### 📊 Admin Dashboard
-![Dashboard](./screenshots/dashboard.png)
-
-### 🗺️ Live Disruption Heatmap
-![Heatmap](./screenshots/heatmap.png)
-
----
-
-## 🚀 6. One-Command Setup (Master Suite)
-
-The easiest way to launch the **Frontend**, **Backend**, and **WhatsApp Bot** simultaneously on a Linux/Mac environment.
+## Run it locally
 
 ```bash
-# 🛡️ Launch the entire GigKavach ecosystem
+git clone https://github.com/Sumukh-2006/GigKavach.git
+cd GigKavach
 chmod +x startup_suite.sh
-./startup_suite.sh
-```
-*Note: This script backgrounds the engines and presents the WhatsApp QR code directly in your terminal for immediate scanning.* 🤳✨
-
----
-
-## 🧩 7. Local Setup (Detailed Guide)
-
-### 🐍 Step 1: Backend (Python/FastAPI)
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000
+./startup_suite.sh       # backend, frontend and WhatsApp bot
 ```
 
-### ⚛️ Step 2: Frontend (React)
-```bash
-cd frontend
-npm install
-npm run dev -- --host 0.0.0.0 --port 3000
-```
+You'll need your own API keys: copy the values listed in [`.env.example`](.env.example). For step-by-step setup and endpoints, see the [technical guide](docs/GUIDE.md) and [API reference](docs/API_REFERENCE.md).
 
-### 📱 Step 3: WhatsApp Bot (Node.js)
-```bash
-cd whatsapp-bot
-npm install
-node bot.js
-```
+## Who built it
 
----
+A hackathon project by **Team Quadcore**.
 
-## 🧪 8. API Endpoints
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/health/` | Liveness health check (System Pulse) |
-| `POST` | `/api/v1/workers/register` | WhatsApp Onboarding endpoint |
-| `GET` | `/api/v1/dci/{pincode}` | Get real-time Disruption Index |
-| `POST` | `/api/v1/payouts/calculate` | XGBoost Payout & Adaptive Multiplier |
-| `POST` | `/api/v1/fraud/check` | ML-based Fraud Detection (XGBoost v3) |
-| `POST` | `/api/v1/demo/trigger` | Trigger manual demo disruption (Judge Mode) |
-
----
-
-## 🏗️ 9. DCI 5-Layer Redundancy
-The **Disruption Composite Index (DCI)** is built for zero-downtime:
-1. **Layer 1 (Live APIs)**: Direct Tomorrow.io & WAQI polling.
-2. **Layer 2 (Backup Mocks)**: Automatic fallback if primary APIs rate-limit.
-3. **Layer 3 (Social Intelligence)**: NLP extraction from RSS & NDMA feeds.
-4. **Layer 4 (Platform Density)**: Real-time driver congestion data.
-5. **Layer 5 (Redis Cache)**: Last-known-good state for offline resilience.
-
----
-
-## ✨ 10. Key Features
-
-| 🎯 | Feature | Description |
-|----|---------|-------------|
-| 🚨 | **DCI Score** | 5-factor risk scoring updated every 300s at pincode-level. |
-| ⚡ | **Zero-Touch Payouts** | Disruption detected → Eligibility verified → Payout automted. |
-| 💰 | **Smart Baseline** | AI-driven 4-week rolling median for fair earnings calculation. |
-| 🧠 | **XGBoost v3 Fraud** | Detects location spoofing & device farming with 31+ features. |
-| 🎮 | **Judge Console** | Simulation panel on dashboard to trigger disruptions in seconds. |
-
----
-
-## ⚠️ 11. Troubleshooting
-
-- **Port in use**: Run `pkill -f uvicorn` or `pkill -f vite` to clear old processes.
-- **Logs**: Monitor everything in real-time with `tail -f backend/backend.log` 🐍.
-- **WhatsApp QR**: Scan the code printed in the terminal after running `./startup_suite.sh`.
-
----
-
-## 👥 12. Team Details
-
-**Team Quadcore:**
-- **Varshit**: WhatsApp & API Integration Lead
-- **Vijeth**: Frontend & Dashboard Design
-- **V Saatwik**: ML Models & Fraud Detection Lead
-- **Sumukh Shandilya**: Backend & DCI Engine Architect
+| | |
+|---|---|
+| [**Sumukh Shandilya**](https://github.com/Sumukh-2006) | Backend and disruption score engine |
+| **Varshit** | WhatsApp and API integration |
+| **Vijeth** | Frontend and dashboard design |
+| **V Saatwik** | ML models and fraud detection |
