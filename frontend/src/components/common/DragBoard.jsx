@@ -6,7 +6,7 @@ const wrap = (v, size) => ((v % size) + size) % size;
 /**
  * A board with no edges: tiles that leave on one side come back on the other. It is drawn four times over,
  * and only the first copy is read out or reached with Tab.
- * drift: moves by itself until touched. upLeaves: the Up arrow is left to the page.
+ * drift: moves by itself until touched. upLeaves: the Up arrow is left to the page, and so is a swipe up once the board is back where it began.
  */
 export function DragBoard({ items, id, columns, step, label, drift = false, upLeaves = false, children }) {
   const view = useRef(null); const tiles = useRef([]); const at = useRef({ x: 40, y: 30, vx: drift ? -0.25 : 0, vy: drift ? -0.12 : 0, held: null, moved: 0 });
@@ -40,21 +40,23 @@ export function DragBoard({ items, id, columns, step, label, drift = false, upLe
       place();
     };
     const up = () => { s.held = null; delete box.dataset.held; if (still) { s.vx = 0; s.vy = 0; } wake(); };
-    // A trackpad swipe to the side moves the board; up and down is left to the page. Each swipe keeps the direction it started in.
-    let side = false; let last = 0;
+    // A trackpad swipe moves the board. The one who has the start of a swipe keeps all of it, so a scroll that began on the page isn't caught by a board on its way.
+    let mine = false; let fresh = true; let last = 0; let gone = 0;
+    const start = (e) => { fresh = e.timeStamp - last > 150; last = e.timeStamp; if (!box.contains(e.target)) mine = false; };
     const wheel = (e) => {
       if (e.ctrlKey) return; // a pinch
-      const [dx, dy] = [Math.abs(e.deltaX), Math.abs(e.deltaY)]; const fresh = e.timeStamp - last > 150; last = e.timeStamp;
-      if (fresh || dx > dy * 3 || dy > dx * 3) side = dx > dy; if (!side) return;
-      e.preventDefault(); s.x -= e.deltaX * (e.deltaMode ? 16 : 1); if (!drift) { s.vx = 0; s.vy = 0; } place();
+      const unit = e.deltaMode ? 16 : 1; const dx = e.deltaX * unit; let dy = e.deltaY * unit;
+      if (fresh) { const page = document.documentElement; const end = window.scrollY + window.innerHeight >= page.scrollHeight - 2; mine = !upLeaves || Math.abs(dx) > Math.abs(dy) || (dy > 0 ? end : gone > 0); }
+      if (!mine) return; e.preventDefault(); if (upLeaves) { dy = Math.max(dy, -gone); gone += dy; } // back where it began, the next swipe up leaves
+      s.x -= dx; s.y -= dy; if (!drift) { s.vx = 0; s.vy = 0; } place();
     };
     const click = (e) => { if (s.moved > 6 && e.detail) { e.preventDefault(); e.stopPropagation(); } };
     const keys = (e) => { const by = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowDown: [0, -60], ...(!upLeaves && { ArrowUp: [0, 60] }) }[e.key]; if (by && e.target === box) { e.preventDefault(); s.x += by[0]; s.y += by[1]; place(); } };
     // Tab brings a tile that is out of sight into view; a press leaves the board where it is.
     const focus = (e) => { const i = tiles.current.findIndex((el) => el?.contains(e.target)); if (i < 0 || s.held) return; const [x, y] = spot(i); if (x < 0 || y < 0 || x + step.x > box.clientWidth || y + step.y > box.clientHeight) { s.x += 24 - x; s.y += 24 - y; } box.scrollTo(0, 0); place(); };
-    box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); box.addEventListener('wheel', wheel, { passive: false }); box.addEventListener('click', click, true); box.addEventListener('keydown', keys); box.addEventListener('focusin', focus); window.addEventListener('resize', place);
+    box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('wheel', start, { passive: true, capture: true }); box.addEventListener('wheel', wheel, { passive: false }); box.addEventListener('click', click, true); box.addEventListener('keydown', keys); box.addEventListener('focusin', focus); window.addEventListener('resize', place);
     place();
-    return () => { cancelAnimationFrame(raf); visible = false; watcher.disconnect(); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('resize', place); box.removeEventListener('pointerdown', down); box.removeEventListener('pointermove', move); box.removeEventListener('wheel', wheel); box.removeEventListener('click', click, true); box.removeEventListener('keydown', keys); box.removeEventListener('focusin', focus); };
+    return () => { cancelAnimationFrame(raf); visible = false; watcher.disconnect(); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('resize', place); box.removeEventListener('pointerdown', down); box.removeEventListener('pointermove', move); window.removeEventListener('wheel', start, true); box.removeEventListener('wheel', wheel); box.removeEventListener('click', click, true); box.removeEventListener('keydown', keys); box.removeEventListener('focusin', focus); };
   }, [count, columns, step.x, step.y, drift, upLeaves]);
 
   return (

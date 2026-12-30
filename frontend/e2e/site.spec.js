@@ -134,11 +134,14 @@ test('a demo visitor can look and simulate, but not change settings', async ({ p
 test('pages fit a phone screen', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })).newPage();
   await signIn(page);
+  // Even a single frame that is too wide while a page loads would let the phone slide sideways.
+  await page.addInitScript(() => { window.widest = 0; const look = () => { if (document.documentElement) window.widest = Math.max(window.widest, document.documentElement.scrollWidth - window.innerWidth); requestAnimationFrame(look); }; requestAnimationFrame(look); });
   for (const path of ['dashboard', 'heatmap', 'workers', 'payouts', 'fraud', 'demo', 'simulator', 'settings', 'analytics']) {
     await page.goto(`/${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => window.widest), `${path}, while loading`).toBeLessThanOrEqual(0);
     if (['dashboard', 'simulator'].includes(path)) await shot(page, `phone-${path}`, false);
   }
 });
@@ -458,18 +461,19 @@ test('the menu works with less motion, and on a phone it is out of reach until i
   await expect(phone.locator('.side').getByRole('link', { name: 'Workers' })).toBeInViewport(); await phone.locator('.side').getByRole('link', { name: 'Workers' }).tap(); await expect(phone).toHaveURL(/workers$/); await expect(phone.locator('.side')).toBeHidden(); await expect(phone.locator('.peek')).toBeHidden();
 });
 
-test('a sideways swipe on the trackpad moves every board, and up and down still scrolls the page', async ({ page }) => {
-  await signIn(page);
+test('a trackpad swipe moves every board in every direction, and nobody gets stuck on one', async ({ page }) => {
+  await signIn(page); const pause = () => page.waitForTimeout(250); // between two swipes
   for (const path of ['/workers', '/payouts', '/dashboard', '/heatmap', '/fraud?tab=approved', '/']) {
-    await page.goto(path); const board = page.locator('.st-board').first(); await board.waitFor();
-    if (path === '/') { await page.locator('.story[data-ready]').waitFor(); await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); }
-    await board.evaluate((el, home) => home || el.scrollIntoView({ block: 'center', behavior: 'instant' }), path === '/'); await page.waitForTimeout(500);
-    const box = await board.boundingBox(); await page.mouse.move(box.x + box.width / 2, Math.min(700, box.y + box.height / 2));
-    const x = () => board.locator('.st-spot').first().evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41); const top = () => page.evaluate(() => window.scrollY); const url = page.url();
-    const [x0, y0] = [await x(), await top()]; for (let i = 0; i < 4; i++) await page.mouse.wheel(20, 3); // a real swipe is never quite level
-    await expect.poll(async () => Math.round(x0 - (await x())), { message: path }).toBeGreaterThan(70); expect(Math.round(x0 - (await x())), path).toBeLessThan(110); expect(await top(), path).toBe(y0);
-    const x1 = await x(); await page.waitForTimeout(250); for (let i = 0; i < 4; i++) await page.mouse.wheel(-20, 0); await expect.poll(async () => Math.round((await x()) - x1), { message: path }).toBeGreaterThan(50);
-    if (path !== '/') { await page.waitForTimeout(250); const x2 = await x(); await page.mouse.wheel(4, -120); await expect.poll(top, { message: path }).toBeLessThan(y0); expect(Math.abs((await x()) - x2), path).toBeLessThan(1); }
-    expect(page.url()).toBe(url);
+    const home = path === '/'; await page.goto(path); const board = page.locator('.st-board').first(); await board.waitFor();
+    if (home) { await page.locator('.story[data-ready]').waitFor(); await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); } else await board.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(500); const box = await board.boundingBox(); const over = [box.x + box.width / 2, Math.min(700, box.y + box.height / 2)]; await page.mouse.move(...over);
+    const spot = () => board.locator('.st-spot').first().evaluate((el) => { const t = new DOMMatrix(getComputedStyle(el).transform); return [t.m41, t.m42]; }); const top = () => page.evaluate(() => window.scrollY); const url = page.url(); const y0 = await top();
+    const swipe = async (x, y) => { const a = await spot(); for (let i = 0; i < 4; i++) await page.mouse.wheel(x, y); const about = (by, off) => { expect(off, path).toBeGreaterThan(by - 12); expect(off, path).toBeLessThan(by + 12); };
+      await expect(async () => { const b = await spot(); about(-4 * x, b[0] - a[0]); about(-4 * y, b[1] - a[1]); }).toPass({ timeout: home ? 400 : 3000, intervals: [30] }); expect(await top(), path).toBe(y0); await pause(); };
+    await swipe(20, 0); await swipe(-20, 0); await swipe(0, 20); await swipe(0, -20); await swipe(15, 15); await swipe(-15, -15); expect(page.url()).toBe(url);
+    if (home) { await page.mouse.wheel(0, -200); await expect.poll(top).toBeLessThan(y0); } // back at the start, up returns to the story
+    else { // a scroll that began on the page goes on when a board comes under the pointer
+      const before = await spot(); await page.mouse.move(box.x + 40, 30); await page.mouse.wheel(0, -30); await page.mouse.move(...over); await page.mouse.wheel(0, -30); await expect.poll(async () => y0 - (await top())).toBeGreaterThan(50); expect(Math.abs((await spot())[1] - before[1])).toBeLessThan(1);
+    }
   }
 });
