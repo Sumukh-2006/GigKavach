@@ -1,36 +1,65 @@
-import { LogOut, PanelLeft, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, LogOut, PanelLeft, X } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useOverview } from '../../context/overview';
+import { useLiquid, useMagnet } from '../../hooks/useDock';
 import { titled } from '../../utils/format';
 import { Mark } from '../common/Mark';
-import { PAGES } from './pages';
+import { Odometer } from '../common/Odometer';
+import { factsFor, waiting } from './facts';
+import { GROUPS } from './pages';
+import { Peek } from './Peek';
 
-/** Folded, it keeps only the icons; the names stay for screen readers and as tooltips. */
+const PAGES = GROUPS.flatMap(([, pages]) => pages); const ORDER = Object.fromEntries(PAGES.map(([to], i) => [to, i]));
+
+/** Which page is being previewed. It waits a little before the first one, then follows the pointer at once. */
+function usePeek(wait) {
+  const [at, setAt] = useState(null); const timer = useRef(0); const open = Boolean(at);
+  const later = useCallback((next, ms) => { clearTimeout(timer.current); timer.current = setTimeout(() => setAt(next), ms); }, []);
+  const show = (el, ms) => { const r = el.getBoundingClientRect(); later({ to: el.dataset.page, y: Math.max(8, Math.min(r.top - 12, window.innerHeight - 190)) }, open ? 40 : ms); };
+  const hide = useCallback((ms = 160) => later(null, ms), [later]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { if (!open) return undefined; const key = (e) => e.key === 'Escape' && hide(0); document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, hide]);
+  const page = (e) => e.target.closest?.('[data-page]');
+  return { at, keep: () => clearTimeout(timer.current), hide, on: {
+    onPointerOver: (e) => { if (e.pointerType === 'mouse' && page(e)) show(page(e), wait); }, onPointerLeave: () => hide(), onClick: () => hide(0),
+    onFocus: (e) => { if (page(e)?.matches(':focus-visible')) show(page(e), 0); }, onBlur: () => hide(),
+  } };
+}
+
+/** Folded, it keeps only the icons; the names stay for screen readers and in the previews. */
 export function Sidebar({ user, isOpen, folded, onFold, onClose, onLogout }) {
-  const name = folded ? 'lg:sr-only' : '';
+  const { data } = useOverview(); const { pathname } = useLocation(); const calm = useReducedMotion(); const nav = useRef(null); const drop = useRef(null); const shut = useRef(null);
+  const peek = usePeek(folded ? 90 : 550); const magnet = useMagnet(); useLiquid(nav, drop, pathname);
+  useEffect(() => {
+    if (!isOpen) return undefined; const before = document.activeElement; shut.current?.focus();
+    const key = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('keydown', key); before?.focus?.(); };
+  }, [isOpen, onClose]);
   return (
     <>
       {isOpen && <div className="fixed inset-0 bg-black/60 z-[900] lg:hidden" onClick={onClose} />}
-      <aside className={`side fixed lg:sticky top-0 left-0 h-screen shrink-0 flex flex-col z-[901] lg:z-40 w-64 ${folded ? 'lg:w-[4.75rem]' : ''} ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-        <div className="px-[1.1rem] pt-5 pb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5"><Mark className="h-9 shrink-0" /><div className={name}><p className="text-lg leading-tight font-bold !text-white">GigKavach</p><p className="text-xs !text-gray-300">Operations</p></div></div>
-          <button type="button" aria-label="Close menu" onClick={onClose} className="lg:hidden p-1 rounded hover:bg-white/10"><X className="w-5 h-5" /></button>
+      <m.aside className="side" data-open={isOpen || undefined} data-folded={folded || undefined} initial={false} animate={{ '--dock': folded ? '76px' : '256px' }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 330, damping: 34 }} {...magnet}>
+        <div className="side-brand"><Mark className="h-9 shrink-0" /><div className="side-name"><p className="text-lg leading-tight font-bold !text-white">GigKavach</p><p className="text-xs !text-gray-300">Operations</p></div>
+          <button ref={shut} type="button" aria-label="Close menu" onClick={onClose} className="lg:hidden ml-auto p-1 rounded hover:bg-white/10"><X className="w-5 h-5" /></button></div>
+        <nav ref={nav} aria-label="Pages" {...peek.on}><span ref={drop} className="side-now" aria-hidden="true" />
+          {GROUPS.map(([group, pages]) => <div key={group} className="side-group"><p id={`side-${group}`}><span>{group}</span></p><ul aria-labelledby={`side-${group}`}>{pages.map(([to, label, Icon, what]) => {
+            const facts = factsFor(to, data); const n = waiting(to, data); return (
+              <li key={to}><NavLink to={to} onClick={onClose} data-page={to} aria-label={label} aria-describedby={`about-${to.slice(1)}`} className="side-link" style={{ '--i': ORDER[to] }}>
+                <Icon aria-hidden /><span className="side-name">{label}</span>{n > 0 && <span className="side-count" aria-hidden="true"><Odometer>{n}</Odometer></span>}</NavLink>
+                <span id={`about-${to.slice(1)}`} hidden>{what}{facts.length > 0 && `. ${facts.map(([value, words]) => `${value} ${words}`).join(', ')}`}</span></li>); })}</ul></div>)}
+        </nav>
+        <div className="side-foot">
+          <button type="button" onClick={onFold} aria-label={folded ? 'Unfold the menu' : 'Fold the menu'} title={folded ? 'Unfold the menu' : undefined} className="side-link side-fold"><PanelLeft aria-hidden /><span className="side-name">Fold the menu</span></button>
+          <Link to="/" aria-label="How GigKavach works" title={folded ? 'How GigKavach works' : undefined} className="side-link"><BookOpen aria-hidden /><span className="side-name">How GigKavach works</span></Link>
+          <div className="side-me"><div className="side-face" aria-hidden="true">{user.name[0]}</div>
+            <div className="side-name"><p className="text-sm font-semibold truncate !text-white">{user.name}</p>{user.role !== user.name.toLowerCase() && <p className="text-xs !text-gray-300">{user.role === 'demo' ? 'Demo visitor' : titled(user.role)}</p>}</div>
+            <button type="button" onClick={onLogout} aria-label="Log out" title="Log out"><LogOut aria-hidden /></button></div>
         </div>
-        <nav className="flex-1 px-3 py-3 overflow-y-auto overflow-x-hidden"><ul className="space-y-1">{PAGES.map(([to, label, Icon]) => (
-          <li key={to}><NavLink to={to} onClick={onClose} title={folded ? label : undefined} className="side-link">{({ isActive }) => <>
-            {isActive && <m.span layoutId="side-now" className="side-now" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}
-            <Icon className="relative w-5 h-5 shrink-0" aria-hidden /><span className={`relative ${name}`}>{label}</span></>}</NavLink></li>))}
-        </ul></nav>
-        <div className="p-3 space-y-1">
-          <button type="button" onClick={onFold} aria-label={folded ? 'Unfold the menu' : 'Fold the menu'} className="side-link w-full !hidden lg:!flex"><PanelLeft className="w-5 h-5 shrink-0" aria-hidden /><span className={name}>Fold the menu</span></button>
-          <Link to="/" className={`side-link ${folded ? 'lg:!hidden' : ''}`}>How GigKavach works</Link>
-          <div className={`flex items-center gap-3 p-2 rounded-xl ${folded ? 'lg:flex-col lg:gap-1 lg:px-0' : 'bg-white/[.06]'}`}>
-            <div className="w-9 h-9 shrink-0 rounded-full bg-[#ff9b5c] flex items-center justify-center text-[#2b1002] font-bold text-sm">{user.name[0]}</div>
-            <div className={`flex-1 min-w-0 ${name}`}><p className="text-sm font-medium truncate !text-white">{user.name}</p><p className="text-xs !text-gray-300">{user.role === 'demo' ? 'Demo visitor' : titled(user.role)}</p></div>
-            <button type="button" onClick={onLogout} aria-label="Log out" className="p-2 rounded-lg text-gray-200 hover:bg-white/10"><LogOut className="w-5 h-5" /></button>
-          </div>
-        </div>
-      </aside>
+      </m.aside>
+      <Peek at={peek.at} page={PAGES[ORDER[peek.at?.to]]} data={data} onEnter={peek.keep} onLeave={() => peek.hide()} />
     </>
   );
 }

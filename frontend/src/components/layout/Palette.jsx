@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../../hooks/useData';
 import { setDark, useDark } from '../../hooks/useDark';
 import { rupees } from '../../utils/format';
-import { PAGES } from './pages';
+import { GROUPS } from './pages';
 
 const has = (text, words) => words.every((w) => text.toLowerCase().includes(w));
 
@@ -19,7 +19,7 @@ function Box({ onClose, onFold }) {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean); const to = (path) => () => go(path);
 
   const groups = [
-    ['Pages', PAGES.filter(([, name, , what]) => has(`${name} ${what}`, words)).map(([path, name, Icon, what]) => ({ id: path, name, what, Icon, run: to(path) }))],
+    ...GROUPS.map(([group, pages]) => [group, pages.filter(([, name, , what]) => has(`${name} ${what}`, words)).map(([path, name, Icon, what]) => ({ id: path, name, what, Icon, run: to(path) }))]),
     ['Actions', [
       { id: 'dark', name: dark ? 'Use light colours' : 'Use dark colours', what: 'Change the look', Icon: dark ? Sun : Moon, run: () => setDark(!dark) },
       { id: 'fold', name: 'Fold or unfold the menu', what: 'More room for the page', Icon: PanelLeft, run: onFold },

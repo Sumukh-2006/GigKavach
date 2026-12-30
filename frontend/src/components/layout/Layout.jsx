@@ -1,9 +1,10 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { staff } from '../../api/client';
 import { recording } from '../../api/recorded';
 import { LiveProvider } from '../../context/LiveProvider';
+import { OverviewProvider } from '../../context/OverviewProvider';
 import { useReadOnly, useSession } from '../../hooks/useSession';
 import { at } from '../../utils/format';
 import { Loaded } from '../common/ui';
@@ -20,6 +21,7 @@ export function Layout() {
   const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState(() => localStorage.getItem('gk.menu') === 'folded');
   const fold = () => { localStorage.setItem('gk.menu', folded ? 'open' : 'folded'); setFolded(!folded); };
+  const shut = useCallback(() => setMenu(false), []);
   const session = useSession(staff);
   const readOnly = useReadOnly();
   const go = useNavigate();
@@ -29,17 +31,17 @@ export function Layout() {
   if (!user) return <Navigate to="/login" replace />;
   const leave = async () => { if (recorded) recording.stop(); else await staff.logout(); go('/login'); };
   return (
-    <LiveProvider><LazyMotion features={features} strict><MotionConfig reducedMotion="user">
+    <LiveProvider><OverviewProvider><LazyMotion features={features} strict><MotionConfig reducedMotion="user">
       <div className="app flex min-h-screen">
-        <Sidebar user={user} isOpen={menu} folded={folded} onFold={fold} onClose={() => setMenu(false)} onLogout={leave} />
+        <Sidebar user={user} isOpen={menu} folded={folded} onFold={fold} onClose={shut} onLogout={leave} />
         <div className="relative flex-1 min-w-0"><Sky>
-          <Header onMenu={() => setMenu(true)} onFold={fold} />
+          <Header menu={menu} onMenu={() => setMenu(true)} onFold={fold} />
           {recorded && <Banner>Recorded run from {at(recording.recordedAt())}. The live server is off, so nothing here can be changed.</Banner>}
           {readOnly && <Banner kind="warn">The main database is unavailable. You are seeing the standby copy, and changes are paused.</Banner>}
           <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></div></main>
         </Sky>
         </div>
       </div>
-    </MotionConfig></LazyMotion></LiveProvider>
+    </MotionConfig></LazyMotion></OverviewProvider></LiveProvider>
   );
 }

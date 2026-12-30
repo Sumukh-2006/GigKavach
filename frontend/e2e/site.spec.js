@@ -431,3 +431,29 @@ test('every list opens as a board first, with a table one click away', async ({ 
   }
   expect(problems).toEqual([]);
 });
+
+test('the menu folds into a dock, its mark follows the open page, and icons near the pointer grow', async ({ page }) => {
+  const problems = watch(page); let api; page.on('response', async (r) => { if (r.url().endsWith('/api/v1/dashboard')) api = await r.json(); });
+  await signIn(page); const side = page.locator('.side'); const width = () => side.evaluate((el) => el.offsetWidth); const link = (name) => page.locator('.side').getByRole('link', { name, exact: true });
+  const onMark = async (name) => { const [a, b] = await Promise.all([page.locator('.side-now').boundingBox(), link(name).boundingBox()]); return Math.abs(a.y - b.y) + Math.abs(a.height - b.height); };
+  for (const [name, path] of [['Settings', 'settings'], ['Payouts', 'payouts'], ['Claims & fraud', 'fraud'], ['Dashboard', 'dashboard']]) { await link(name).click(); await expect(page).toHaveURL(new RegExp(`/${path}$`)); await expect.poll(() => onMark(name)).toBeLessThan(1); }
+  await expect.poll(() => api).toBeTruthy(); const todo = api.in_review + api.open_appeals; await expect(link('Claims & fraud').locator('.side-count')).toHaveCount(todo ? 1 : 0); if (todo) await expect(link('Claims & fraud').locator('.side-count')).toContainText(String(todo));
+  expect(await width()).toBe(256); await page.getByRole('button', { name: 'Fold the menu' }).click(); await expect.poll(width).toBe(76); await expect.poll(() => onMark('Dashboard')).toBeLessThan(1);
+  const size = (name) => link(name).locator('svg').evaluate((el) => el.getBoundingClientRect().width); const box = await link('Payouts').boundingBox(); await page.mouse.move(box.x + 26, box.y + 20);
+  await expect.poll(() => size('Payouts')).toBeGreaterThan(27); expect(await size('Settings')).toBeLessThan(21); expect(await size('Analytics')).toBeGreaterThan(21);
+  await expect(page.locator('.peek')).toContainText('Money sent and on hold'); await expect(page.locator('.peek')).toContainText('paid today');
+  await page.keyboard.press('Escape'); await expect(page.locator('.peek')).toHaveCount(0);
+  await link('Heatmap').focus(); await page.keyboard.press('Tab'); await expect(link('Claims & fraud')).toBeFocused(); await expect(page.locator('.peek')).toContainText('Claims to decide on'); // by keyboard too
+  await page.setViewportSize({ width: 1280, height: 480 }); await link('Settings').focus(); await expect(link('Settings')).toBeInViewport({ ratio: 1 }); await expect(page.getByRole('button', { name: 'Log out' })).toBeInViewport({ ratio: 1 }); // on a low screen too
+  const peek = await page.locator('.peek').boundingBox(); expect(peek.y).toBeGreaterThanOrEqual(0); expect(peek.y + peek.height).toBeLessThanOrEqual(480);
+  await page.reload(); await expect(page.getByRole('button', { name: 'Unfold the menu' })).toBeVisible(); expect(await width()).toBe(76); expect(problems).toEqual([]);
+});
+
+test('the menu works with less motion, and on a phone it is out of reach until it is opened', async ({ browser }) => {
+  const calm = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' })).newPage(); await signIn(calm);
+  await calm.getByRole('button', { name: 'Fold the menu' }).click(); expect(await calm.locator('.side').evaluate((el) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(el.offsetWidth)))))).toBe(76);
+  const box = await calm.locator('.side').getByRole('link', { name: 'Payouts' }).boundingBox(); await calm.mouse.move(box.x + 26, box.y + 20); await calm.waitForTimeout(300); expect(await calm.locator('.side').getByRole('link', { name: 'Payouts' }).locator('svg').evaluate((el) => el.getBoundingClientRect().width)).toBe(20);
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage(); await signIn(phone);
+  await expect(phone.locator('.side')).toBeHidden(); await phone.getByRole('button', { name: 'Open menu' }).tap(); await expect(phone.getByRole('button', { name: 'Close menu' })).toBeFocused();
+  await expect(phone.locator('.side').getByRole('link', { name: 'Workers' })).toBeInViewport(); await phone.locator('.side').getByRole('link', { name: 'Workers' }).tap(); await expect(phone).toHaveURL(/workers$/); await expect(phone.locator('.side')).toBeHidden(); await expect(phone.locator('.peek')).toBeHidden();
+});

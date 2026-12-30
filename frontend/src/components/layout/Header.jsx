@@ -41,7 +41,7 @@ function Notifications() {
   );
 }
 
-export function Header({ onMenu, onFold }) {
+export function Header({ menu, onMenu, onFold }) {
   const dark = useDark();
   const [over, setOver] = useState(false); // once the page slides under it, the bar needs a background
   useEffect(() => { const look = () => setOver(window.scrollY > 12); look(); window.addEventListener('scroll', look, { passive: true }); return () => window.removeEventListener('scroll', look); }, []);
@@ -50,7 +50,7 @@ export function Header({ onMenu, onFold }) {
     <header className="app-top" data-over={over || undefined}>
       <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 gap-3">
         <div className="flex items-center gap-3 flex-1">
-          <button type="button" onClick={onMenu} aria-label="Open menu" className="lg:hidden p-2 rounded-lg"><Menu className="w-5 h-5" /></button>
+          <button type="button" onClick={onMenu} aria-label="Open menu" aria-expanded={menu} className="lg:hidden p-2 rounded-lg"><Menu className="w-5 h-5" /></button>
           <Palette onFold={onFold} />
         </div>
         <div className="flex items-center gap-2 sm:gap-4">

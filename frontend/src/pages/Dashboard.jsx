@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BoardList } from '../components/common/BoardList';
 import { Badge, Card, Cell, Facts, Loaded, PageTitle, Simulated } from '../components/common/ui';
+import { useOverview } from '../context/overview';
 import { useData } from '../hooks/useData';
 import { at, number, PAYOUT, rupeesExact, severity } from '../utils/format';
 import { CityNow } from './dashboard/CityNow';
@@ -25,7 +27,8 @@ function Health() {
 }
 
 export default function Dashboard() {
-  const main = useData('/dashboard', { on: ['dci', 'claims', 'payouts', 'demo'] });
+  const main = useOverview(); const { reload } = main; const [again] = useState(Boolean(main.data));
+  useEffect(() => { if (again) reload(); }, [again, reload]); // the menu may have loaded these a while ago
   const zones = useData('/zones', { on: ['dci'] });
   const payouts = useData('/payouts?page=1&size=20', { on: ['payouts'] });
   return (
