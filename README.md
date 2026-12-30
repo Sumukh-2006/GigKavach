@@ -39,7 +39,7 @@ The home page tells one rainy afternoon as you scroll: rain becomes words, then 
 
 The dashboard shows a 3D city with one building for each registered worker, coloured by the area's score. Rings spread, rain falls and dots move only when the server reports a check, a disruption or a payout. The 3D library loads on this page only, and browsers without WebGL get a list of areas instead.
 
-On Analytics and the dashboard, money in and out is one chart to read by day or week, zoom, switch between area and bars, or open in full. On Payouts, every square is one real payout, and opening it shows its receipt and each status change. Every list opens as a board, with a table one click away. The menu folds into a small dock, counts what is waiting for a person, and previews a page before you open it.
+On Analytics and the dashboard, money in and out is one chart to read by day or week, zoom, switch between area and bars, or open in full. On Payouts, every square is one real payout, and opening it shows its receipt and each status change. Every list opens as a board, with a table one click away. The menu folds into a small dock, counts what is waiting for a person, and previews a page before you open it. With a mouse, the cursor shows what it can do: inspect, explore, view or drag. It is never used on touch screens or with reduced motion, and the command palette can switch it off.
 
 <img src="docs/assets/preview-website.png" width="100%" alt="Eight moments from the story page, from a stormy night to a clear morning">
 

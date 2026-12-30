@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Loaded, ToastProvider } from './components/common/ui';
+import { Cursor } from './components/cursor/Cursor';
 import { Layout } from './components/layout/Layout';
 import Login from './pages/Login';
 
@@ -20,7 +21,7 @@ const SharedLink = page(() => import('./pages/worker/SharedLink'));
 
 export default function App() {
   return (
-    <ToastProvider>
+    <ToastProvider><Cursor />
       <Suspense fallback={<div className="p-6"><Loaded from={{ loading: true }} /></div>}>
         <Routes>
           <Route path="/" element={<Story />} />

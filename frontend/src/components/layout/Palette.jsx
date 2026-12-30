@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, Moon, PanelLeft, Search, Sun, User, Wallet } from 'lucide-react';
+import { MapPin, Moon, MousePointer2, PanelLeft, Search, Sun, User, Wallet } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../../hooks/useData';
 import { setDark, useDark } from '../../hooks/useDark';
+import { setPlainCursor, useCursorFits, useCursorOn } from '../cursor/choice';
 import { rupees } from '../../utils/format';
 import { GROUPS } from './pages';
 
@@ -12,7 +13,7 @@ const has = (text, words) => words.every((w) => text.toLowerCase().includes(w));
 
 function Box({ onClose, onFold }) {
   const [text, setText] = useState(''); const [query, setQuery] = useState(''); const [at, setAt] = useState(0);
-  const go = useNavigate(); const dark = useDark(); const list = useRef(null);
+  const go = useNavigate(); const dark = useDark(); const fits = useCursorFits(); const fancy = useCursorOn(); const list = useRef(null);
   useEffect(() => { const t = setTimeout(() => setQuery(text.trim()), 250); return () => clearTimeout(t); }, [text]);
   const wanted = text.trim().length > 1; const settled = wanted && query === text.trim();
   const found = useData(settled ? `/search?q=${encodeURIComponent(query)}` : null, { every: 1e8 });
@@ -23,6 +24,7 @@ function Box({ onClose, onFold }) {
     ['Actions', [
       { id: 'dark', name: dark ? 'Use light colours' : 'Use dark colours', what: 'Change the look', Icon: dark ? Sun : Moon, run: () => setDark(!dark) },
       { id: 'fold', name: 'Fold or unfold the menu', what: 'More room for the page', Icon: PanelLeft, run: onFold },
+      ...(fits ? [{ id: 'cursor', name: fancy ? 'Use the plain cursor' : 'Use the GigKavach cursor', what: 'Change the pointer', Icon: MousePointer2, run: () => setPlainCursor(fancy) }] : []),
     ].filter((a) => has(`${a.name} ${a.what}`, words))],
     ['Workers', (found.data?.workers || []).map((w) => ({ id: w.id, name: w.name, what: `${w.phone}, ${w.area}, ${w.city}`, Icon: User, run: to(`/workers?open=${w.id}`) }))],
     ['Areas', (found.data?.zones || []).map((z) => ({ id: z.pincode, name: z.area, what: `${z.pincode}, ${z.city}`, Icon: MapPin, run: to(`/heatmap?area=${z.pincode}`) }))],

@@ -477,3 +477,27 @@ test('a trackpad swipe moves every board in every direction, and nobody gets stu
     }
   }
 });
+
+test('the cursor takes the shape of what is under it, and a click still lands exactly there', async ({ page }) => {
+  const problems = watch(page); await signIn(page); const halo = page.locator('.cur-halo'); const tag = page.locator('.cur-tag'); const cur = (target) => target.evaluate((el) => getComputedStyle(el).cursor);
+  const over = async (target, mode, label, at) => { await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await target.hover({ position: at }); await expect(halo).toHaveAttribute('data-mode', mode); if (label) await expect(tag).toHaveText(label); };
+  await page.goto('/payouts'); await expect(page.locator('.matrix button').first()).toBeVisible();
+  await over(page.locator('.matrix button').nth(3), 'frame', 'Inspect'); await over(page.locator('.people .person').first(), 'drag', 'View'); await over(page.locator('.st-board'), 'drag', 'Drag', { x: 28, y: 270 });
+  const next = page.getByRole('button', { name: 'Next', exact: true }); await over(next, 'wrap'); // the halo takes the button's own shape, and the button leans towards the pointer
+  await expect.poll(async () => { const [a, b] = await Promise.all([halo.boundingBox(), next.boundingBox()]); return Math.abs(a.width - b.width - 8) + Math.abs(a.x - b.x + 4); }).toBeLessThan(2);
+  const box = await next.boundingBox(); await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3); await expect.poll(() => next.evaluate((el) => parseFloat(el.style.translate))).toBeGreaterThan(2); await page.mouse.down(); await page.mouse.up(); await expect(page).toHaveURL(/page=2/);
+  await over(page.getByLabel('Search payouts'), 'off'); expect(await cur(page.getByLabel('Search payouts'))).toBe('text'); await expect.poll(() => next.evaluate((el) => el.style.translate)).toBe(''); // and it goes back
+  const words = page.getByText('A payout is saved before it is sent'); await words.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await words.hover({ position: { x: 40, y: 10 } }); await expect.poll(() => cur(words)).toBe('text');
+  await page.getByRole('button', { name: 'Table', exact: true }).click(); await over(page.locator('.pay-row').nth(2), 'frame', null, { x: 420, y: 20 }); expect(await cur(next)).toMatch(/svg.*pointer$/);
+  await page.goto('/heatmap'); await over(page.locator('.leaflet-container'), 'aim', 'Explore', { x: 300, y: 200 }); await page.goto('/analytics'); await over(page.locator('.money-plot'), 'point');
+  const seen = async () => page.evaluate(() => document.querySelector('.cur').matches(':popover-open')); expect(await seen()).toBe(true);
+  await page.getByRole('button', { name: /Open Premiums and payouts by week in full/ }).click(); await over(page.locator('.money-plot'), 'point'); await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab'); await expect(page.locator('.cur')).not.toHaveClass(/is-on/); expect(problems).toEqual([]); // by keyboard the focus ring shows the way
+});
+
+test('with less motion or on a touch screen the normal cursor stays', async ({ browser }) => {
+  for (const kind of [{ reducedMotion: 'reduce' }, { hasTouch: true, isMobile: true }, { forcedColors: 'active' }]) {
+    const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 }, ...kind })).newPage(); await signIn(page); await page.mouse.move(300, 300); await page.mouse.move(320, 320); await page.waitForTimeout(200);
+    await expect(page.locator('.cur')).toHaveCount(0); expect(await page.locator('html').getAttribute('class')).not.toContain('gk-cursor'); await page.context().close();
+  }
+});
