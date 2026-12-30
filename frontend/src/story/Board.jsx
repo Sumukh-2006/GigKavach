@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 const TILES = [
   ['/dashboard', 'Dashboard', 'Who is covered, what is paid', 'dashboard'], ['/heatmap', 'Heatmap', 'Every area’s score on a map', 'heatmap'], ['/demo', 'Demo console', 'Start a storm and watch it pay', 'demo'],
   ['/simulator', 'Chat simulator', 'Sign up as a rider', 'simulator'], ['/payouts', 'Payouts', 'Each payment and its history', 'payouts'], ['/fraud', 'Claims and fraud', 'What was flagged, and why', 'fraud'],
-  ['/analytics', 'Analytics', 'Premiums against payouts', 'analytics'], ['/workers', 'Workers', 'Plans, areas and trust', 'workers'], ['/worker', 'Rider’s page', 'What a rider sees', 'rider'],
+  ['/analytics', 'Analytics', 'Premiums against payouts', 'analytics'], ['/workers', 'Workers', 'Plans, areas and trust', 'workers'], ['/settings', 'Settings', 'Prices, rules and system health', 'settings'],
 ];
 const COLUMNS = 3; const STEP = { x: 392, y: 322 }; const WORLD = { x: COLUMNS * STEP.x, y: 3 * STEP.y };
 const wrap = (v, size) => ((v % size) + size) % size;
@@ -47,7 +47,7 @@ export function Board() {
   return (
     <>
       <div className="st-look-head"><div><h2>Look around</h2><p>Drag the board or use the arrow keys, then open a page.</p></div>
-        <div className="st-look-do"><Link to="/dashboard" className="st-button">Open the app</Link><Link to="/worker" className="st-button st-quiet">I’m a rider</Link></div></div>
+        <div className="st-look-do"><Link to="/dashboard" className="st-button">Open the app</Link></div></div>
       {/* Focus lets the arrow keys move the board. Up goes back to the story; the board repeats, so nothing is out of reach. */}
       <div ref={view} className="st-board" role="group" tabIndex={0} aria-label="Pages. Drag, or use the arrow keys, to move the board. Up goes back">
         {Array.from({ length: 4 }, (_, copy) => TILES.map(([to, name, what, shot], i) => (

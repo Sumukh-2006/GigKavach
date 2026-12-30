@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -136,4 +137,15 @@ test('when the server is off, the recorded run can be opened and is labelled', a
   await userEvent.click(await screen.findByRole('button', { name: /recorded/i }));
   expect(await screen.findByText('155')).toBeInTheDocument();
   expect(screen.getByText(/recorded run from/i)).toBeInTheDocument();
+});
+
+test('every page shows the same symbol, and so does the browser tab', async () => {
+  const outline = readFileSync('public/favicon.svg', 'utf8').match(/ d="([^"]+)"/)[1];
+  const marks = () => [...document.querySelectorAll('svg[data-mark] path')].map((p) => p.getAttribute('d'));
+  for (const [path, role, text] of [['/dashboard', 'admin', '187'], ['/login', null, 'Email address'], ['/worker', null, 'Your GigKavach page'], ['/link/abc/nowhere', null, /private link/]]) {
+    localStorage.clear(); const page = open(path, role);
+    await screen.findByText(text);
+    expect(marks(), path).toContain(outline); page.unmount();
+  }
+  expect(document.body.textContent).not.toMatch(/\bGK\b/);
 });

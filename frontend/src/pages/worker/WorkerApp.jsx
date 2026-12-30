@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { History, Home, LogOut, MessageSquare, User } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { worker } from '../../api/client';
+import { Mark } from '../../components/common/Mark';
 import { Button, Card, Input, Loaded } from '../../components/common/ui';
 import { useData } from '../../hooks/useData';
 import { useSession } from '../../hooks/useSession';
@@ -23,7 +24,7 @@ function CodeLogin() {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return (
-    <div className="max-w-sm mx-auto p-6 pt-16"><h1 className="text-2xl mb-2">Your GigKavach page</h1><p className="text-sm mb-6">{sent ? 'If this number is registered, a six-digit code is in your chat. It works for two minutes.' : 'Enter the phone number you signed up with.'}</p>
+    <div className="max-w-sm mx-auto p-6 pt-16"><Mark className="h-12 mb-4" /><h1 className="text-2xl mb-2">Your GigKavach page</h1><p className="text-sm mb-6">{sent ? 'If this number is registered, a six-digit code is in your chat. It works for two minutes.' : 'Enter the phone number you signed up with.'}</p>
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-medium">Phone number<Input className="mt-1" inputMode="numeric" required pattern="[0-9 ]{10,12}" title="Ten digits" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={sent} placeholder="10 digits" /></label>
         {sent && <label className="block text-sm font-medium">Code<Input className="mt-1 tracking-widest" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" title="Six digits" autoFocus /></label>}
@@ -46,7 +47,7 @@ export default function WorkerApp() {
   if (!session) return <CodeLogin />;
   return (
     <div className="max-w-lg mx-auto min-h-screen pb-24">
-      <header className="flex items-center justify-between p-4"><p className="font-bold !text-gray-900 dark:!text-white">Hello, {session.name}</p><button type="button" aria-label="Log out" onClick={() => worker.logout()} className="p-2"><LogOut className="w-5 h-5" /></button></header>
+      <header className="flex items-center justify-between p-4"><p className="flex items-center gap-2.5 font-bold !text-gray-900 dark:!text-white"><Mark className="h-7" />Hello, {session.name}</p><button type="button" aria-label="Log out" onClick={() => worker.logout()} className="p-2"><LogOut className="w-5 h-5" /></button></header>
       <main className="px-4 space-y-4"><Routes>
         <Route path="status" element={<StatusView client={worker} canWork />} /><Route path="history" element={<HistoryView client={worker} />} /><Route path="messages" element={<Inbox />} /><Route path="profile" element={<ProfileView client={worker} />} /><Route path="*" element={<Navigate to="/worker/status" replace />} />
       </Routes></main>

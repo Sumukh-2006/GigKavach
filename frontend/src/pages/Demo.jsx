@@ -43,7 +43,7 @@ export default function Demo() {
         <Field label="Type"><Select value={form.kind} onChange={set('kind')}>{KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Select></Field>
         <Field label="Length"><Select value={form.hours} onChange={set('hours')}>{[1, 2, 3, 4].map((h) => <option key={h} value={h}>{h} hour{h > 1 && 's'}</option>)}</Select></Field>
         <Button onClick={start} busy={busy === 'start'} disabled={!zones.data}>Start</Button>
-      </div><p className="text-xs mt-3">It is placed at 2 PM on the latest day that is free in this area, and takes about ten seconds to play out.</p></Card>
+      </div><p className="text-xs mt-3">It is placed on the latest free afternoon in this area this week, then in the mornings and evenings, and takes about ten seconds to play out.</p></Card>
       {id && <Progress key={id} id={id} />}
       {user.role === 'admin' && <Card title="Start again with fresh data"><p className="text-sm mb-3">Removes every worker, claim and payout, then loads the demo data again.</p>{sure ? <span className="flex gap-2"><Button variant="danger" busy={busy === 'reset'} onClick={async () => { if (await run('reset', () => staff.post('/demo/reset'), 'Fresh demo data loaded')) { setId(null); setSure(false); } }}>Yes, remove everything</Button><Button variant="outline" onClick={() => setSure(false)}>Cancel</Button></span> : <Button variant="outline" onClick={() => setSure(true)}>Reset demo data</Button>}</Card>}
     </>

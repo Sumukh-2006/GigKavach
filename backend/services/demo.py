@@ -31,8 +31,10 @@ async def start(pincode: str, kind: str, hours: int) -> str:
     if await db.scalar("SELECT COUNT(*) FROM dci_events WHERE pincode = :p AND ended_at IS NULL", p=pincode):
         raise DemoError("A disruption is already open in this area")
     now = clock.utcnow()
-    # Afternoons first, then the mornings of the same days: 9 AM is far enough from 2 PM for a second claim.
-    for hour, back in ((h, d) for h in (14, 9) for d in range(7)):
+    # Afternoons first, then mornings and evenings of the same days: five hours apart is enough for another claim.
+    for hour, back in ((h, d) for h in (14, 9, 19) for d in range(7)):
+        if hour + hours > 24:
+            continue
         starts = clock.to_utc(datetime.combine(clock.ist_today(now) - timedelta(days=back), time(hour)))
         ends = starts + timedelta(hours=hours)
         if ends + timedelta(minutes=5) > now:

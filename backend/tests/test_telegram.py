@@ -1,4 +1,5 @@
 """The Telegram bot, against a stand-in for Telegram's servers."""
+import gzip
 import io
 import json
 import re
@@ -14,7 +15,7 @@ from config.settings import get_settings
 from db import seed
 from queueing import jobs
 from services import demo, messaging
-from services.chat import cards, labels, router, views
+from services.chat import brand, cards, labels, router, views
 from services.texts import LANGUAGES, TEXTS
 from tests.test_texts import BLOCKS
 from utils import clock
@@ -32,7 +33,7 @@ class FakeTelegram:
         if request.headers["content-type"].startswith("multipart"):
             parts = re.findall(rb'name="([^"]+)"(?:; filename="[^"]+")?\r\n(?:Content-[^\r]+\r\n)*\r\n(.*?)\r\n--', request.content, re.S)
             body = {k.decode(): v for k, v in parts}
-            body = {k: v if k in ("photo", "sticker", "card") else v.decode() for k, v in body.items()}
+            body = {k: v if k in ("sticker", "card", "symbol") or (k == "photo" and method != "setMyProfilePhoto") else v.decode() for k, v in body.items()}
             for k in ("reply_markup", "media"):
                 if k in body:
                     body[k] = json.loads(body[k])
@@ -381,3 +382,33 @@ async def test_a_name_from_telegram_stays_on_that_persons_own_card(tg, monkeypat
     await join(tg)
     assert [d["name"] for n, d in drawn if n == "member"] == ["Asha <3"]
     assert await db.scalar("SELECT COUNT(*) FROM workers WHERE name LIKE 'Asha%'") == 0
+
+
+def test_the_symbol_is_one_drawing_on_the_cards_the_sticker_and_the_profile_photo():
+    x, y = 84, 72  # where the header of every card puts it
+    for name in ("member", "alert"):
+        image = Image.open(io.BytesIO(cards.draw(name, "en", cards.SAMPLES[name])))
+        r, g, b = image.getpixel((x, y))
+        assert r > 220 and g < 160, f"{name}: the box in the middle is orange"
+    assets = telegram._STICKER.parent
+    sticker = assets / "welcome.tgs"
+    drawing = json.loads(gzip.decompress(sticker.read_bytes()))
+    assert sticker.stat().st_size < 64_000 and (drawing["w"], drawing["h"], drawing["fr"]) == (512, 512, 60) and drawing["op"] <= 180
+    assert drawing == brand.sticker(), "run: python -m tools.make_brand"
+    photo = Image.open(assets / "bot-photo.jpg")
+    assert photo.size == (640, 640) and photo.getpixel((320, 320))[0] > 220
+
+
+async def test_the_bot_puts_the_symbol_on_its_profile_only_once(tg):
+    for _ in range(2):
+        await telegram.introduce()
+    sent = [b for m, b in tg.calls if m == "setMyProfilePhoto"]
+    assert len(sent) == 1 and json.loads(sent[0]["photo"]) == {"type": "static", "photo": "attach://symbol"}
+    assert Image.open(io.BytesIO(sent[0]["symbol"])).size == (640, 640)
+
+
+async def test_a_refused_profile_photo_is_tried_again_next_time(tg):
+    tg.fail["setMyProfilePhoto"] = "nope"
+    await telegram.introduce()
+    await telegram.introduce()
+    assert [m for m, _ in tg.calls].count("setMyProfilePhoto") == 2

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Mark } from '../components/common/Mark';
 import { isServerUp, staff } from '../api/client';
 import { recording } from '../api/recorded';
 import { useSession } from '../hooks/useSession';
@@ -38,7 +39,7 @@ export default function Login() {
     <div className="lg" data-mood={mood}>
       <Suspense fallback={null}><Window mood={mood} /></Suspense>
       <svg className="lg-rider" viewBox="496 312 232 194" aria-hidden="true"><Rider /></svg>
-      <Link to="/" className="lg-logo"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="#16be85" /><path d="M12 23l6 6 11-13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</Link>
+      <Link to="/" className="lg-logo"><Mark />GigKavach</Link>
       <main className="lg-desk">
         <h1>Sign in</h1>
         <p className="lg-for">For the team that runs the cover: watch the weather, check claims and follow every payout.</p>
@@ -55,7 +56,6 @@ export default function Login() {
         <div className="lg-more">
           {VISITOR && serverUp && <button type="button" onClick={() => enter('demo@gigkavach.local', VISITOR)} disabled={busy}>Look around as a visitor</button>}
           <button type="button" onClick={watch}>Watch the recorded run</button>
-          <Link to="/worker">Delivery worker? Open your page</Link>
         </div>
       </main>
     </div>

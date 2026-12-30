@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CheckCheck, Clock3, Plus, Send, TriangleAlert, WifiOff } from 'lucide-react';
 import { staff } from '../api/client';
+import { Mark } from '../components/common/Mark';
 import { Badge, Button, Card, Loaded, PageTitle } from '../components/common/ui';
 import { useLive, useToast } from '../context/live';
 import { useAction, useData } from '../hooks/useData';
@@ -98,7 +99,7 @@ function Phone({ phone, name, telegram, onJoined }) {
   return (
     <div className="grid lg:grid-cols-[380px_1fr] gap-6 items-start">
       <div className="mx-auto w-full max-w-[380px] rounded-[2rem] border-8 border-gray-800 bg-[#dfe9ee] dark:bg-[#0b1a2e] overflow-hidden flex flex-col h-[640px] shadow-2xl">
-        <div className="bg-[#0f2d4a] text-white px-4 py-3 flex items-center gap-3"><div className="w-9 h-9 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold">GK</div><div><p className="text-sm font-semibold !text-white">GigKavach</p><p className="text-xs !text-white/80">{telegram ? `Telegram chat with ${name}` : `Chat simulator, as ${name}`}</p></div></div>
+        <div className="bg-[#0f2d4a] text-white px-4 py-3 flex items-center gap-3"><div className="w-9 h-9 rounded-full bg-[#0a1a30] flex items-center justify-center"><Mark className="h-6" /></div><div><p className="text-sm font-semibold !text-white">GigKavach</p><p className="text-xs !text-white/80">{telegram ? `Telegram chat with ${name}` : `Chat simulator, as ${name}`}</p></div></div>
         {offline && <p className="bg-gray-800 !text-white text-xs px-4 py-1.5 flex items-center gap-2"><WifiOff className="w-3.5 h-3.5" />This phone is offline</p>}
         <div ref={end} className="flex-1 overflow-y-auto p-3 space-y-3" aria-live="polite"><Loaded from={chat} empty="Type JOIN to sign up, or HELP for commands." isEmpty={(d) => !d.messages.length}>{() => messages.map((m, i) => <Bubble key={m.id} m={m} path={`/chat/${phone}`} last={i === messages.length - 1} onSend={telegram ? null : send} />)}</Loaded></div>
         {telegram ? <p className="p-3 text-xs text-center">This person uses Telegram on their own phone. Their chat is shown here, but only they can type.</p> : <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="p-2 flex gap-2 bg-[#eef4f6] dark:bg-[#0f2d4a]"><input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Type a message" className="flex-1 min-w-0 px-4 py-2 rounded-full text-sm bg-white dark:!bg-[#17293f] focus:outline-none focus:ring-2 focus:ring-gigkavach-orange" /><button type="submit" aria-label="Send" disabled={Boolean(busy)} className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center disabled:opacity-50"><Send className="w-4 h-4" /></button></form>}

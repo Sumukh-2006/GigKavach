@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from services.chat import brand
 from services.chat.labels import word
 
 SIZE, S = (1080, 680), 2
@@ -31,7 +32,7 @@ def _font(language: str, size: int, weight: int, width: int = 100):
 
 
 def shield(x: float, y: float, h: float) -> list[tuple[float, float]]:
-    """The outline of the logo's shield, centred on x with its top at y."""
+    """A plain shield for the background pattern, centred on x with its top at y."""
     w, points = h * 0.42, []
     curve = lambda a, b, c, n=14: [((1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1])
                                    for t in (i / n for i in range(n + 1))]
@@ -60,8 +61,7 @@ class Card:
     def __init__(self, language: str, label: str = "", warm: bool = False):
         self.language, self.image = language, _paper(warm).copy()
         self.draw = ImageDraw.Draw(self.image)
-        self.draw.polygon(shield(M + 20, 47, 50), fill=AMBER if warm else EMERALD)
-        self.draw.line([(a * S, b * S) for a, b in ((M + 11, 71), (M + 18, 79), (M + 31, 63))], fill=NAVY, width=5 * S, joint="curve")
+        brand.paint(self.image, (M + 20) * S, 45 * S, 54 * S)
         self.text(M + 54, 73, "GigKavach", 32, weight=700, language="en")
         if label:
             self.text(W - M, 73, label, 27, MUTED, align="r")

@@ -1,5 +1,6 @@
 import { BarChart3, CloudLightning, LayoutDashboard, LogOut, Map, MessageCircle, Settings, ShieldAlert, Users, Wallet, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
+import { Mark } from '../common/Mark';
 import { titled } from '../../utils/format';
 
 const LINKS = [['/dashboard', 'Dashboard', LayoutDashboard], ['/heatmap', 'Heatmap', Map], ['/workers', 'Workers', Users], ['/payouts', 'Payouts', Wallet], ['/analytics', 'Analytics', BarChart3], ['/fraud', 'Claims & fraud', ShieldAlert], ['/demo', 'Demo console', CloudLightning], ['/simulator', 'Chat simulator', MessageCircle], ['/settings', 'Settings', Settings]];
@@ -11,7 +12,7 @@ export function Sidebar({ user, isOpen, onClose, onLogout }) {
       <aside className={`fixed lg:sticky top-0 left-0 h-screen w-64 flex flex-col z-[901] lg:z-40 transition-transform duration-300 bg-white dark:bg-gigkavach-navy border-r border-gray-200 dark:border-gray-800 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-lg bg-gigkavach-orange flex items-center justify-center text-white font-bold text-sm">GK</div>
+            <Mark className="h-10" />
             <div><p className="text-sm font-bold !text-gray-900 dark:!text-white">GigKavach</p><p className="text-xs">Operations</p></div>
           </div>
           <button type="button" aria-label="Close menu" onClick={onClose} className="lg:hidden p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800"><X className="w-5 h-5" /></button>

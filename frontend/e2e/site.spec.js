@@ -52,7 +52,7 @@ test('a new worker joins in chat, a storm hits, and the same amount shows everyw
   await page.getByLabel('Type').selectOption('storm');
   await page.getByLabel('Length').selectOption('2');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('Finished')).toBeVisible({ timeout: 40000 });
+  await expect(page.getByText('Finished', { exact: true })).toBeVisible({ timeout: 40000 });
   await expect(page.getByLabel('done')).toHaveCount(6);
   await shot(page, 'storm');
 
@@ -141,7 +141,7 @@ test('with the server off, the recorded storm still plays', async ({ page }) => 
   await expect(page.getByText('Recorded run from')).toBeVisible();
   await page.getByRole('link', { name: 'Demo console' }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByText('Finished', { exact: true })).toBeVisible();
   await expect(page.getByLabel('done')).toHaveCount(6);
   for (const name of ['Payouts', 'Workers', 'Heatmap', 'Analytics', 'Claims & fraud', 'Settings', 'Chat simulator']) {
     await page.getByRole('link', { name, exact: true }).click();
@@ -250,4 +250,19 @@ test('the sign-in page says who it is for, shows a typed password, and explains 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+});
+
+test('the sign-in page and the story read the same when the computer is in dark mode', async ({ browser }) => {
+  const colours = async (colorScheme, path) => {
+    const page = await (await browser.newContext({ colorScheme, reducedMotion: 'reduce' })).newPage();
+    await page.goto(path); await page.waitForSelector(path === '/' ? '.story[data-ready]' : '.lg');
+    if (path !== '/') { await page.getByLabel('Email address').fill('nobody@gigkavach.local'); await page.getByLabel('Password').fill('wrong'); await page.getByRole('button', { name: 'Sign in' }).click(); await expect(page.getByRole('alert')).toBeVisible(); }
+    return page.evaluate(() => [...document.querySelectorAll(':is(.story, .lg) :is(h1, h2, h3, p, strong, label, input:not([type=range], [type=radio]), a, button)')].map((el) => `${el.tagName} ${el.textContent.slice(0, 30)} ${getComputedStyle(el).color}`));
+  };
+  for (const path of ['/login', '/']) expect(await colours('dark', path)).toEqual(await colours('light', path));
+});
+
+test('the public pages are for the team, and the rider page still opens from its own address', async ({ page }) => {
+  for (const path of ['/', '/login']) { await page.goto(path); await expect(page.getByText(/open the app|Email address/i).first()).toBeVisible(); await expect(page.locator('a[href^="/worker"]:not([href="/workers"])')).toHaveCount(0); }
+  await page.goto('/worker'); await expect(page.getByLabel('Phone number')).toBeVisible();
 });

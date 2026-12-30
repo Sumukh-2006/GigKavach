@@ -97,7 +97,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 319 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 322 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
 npm run e2e                              # full journeys in Chrome; the project must be running
 python3 scripts/failure-test.py          # breaks things on purpose

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Mark } from '../components/common/Mark';
 import { Board } from './Board';
 import { createScene } from './scene';
 import { findStops, nextStop } from './stops';
@@ -80,7 +81,7 @@ function Cover() {
       <div className="st-foil-space" onPointerMove={tilt}>
         <div ref={card} className="st-foil" data-plan={name}>
           <div className="st-foil-sheen" /><div className="st-foil-lines" />
-          <div className="st-foil-top"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="currentColor" /><path d="M12 23l6 6 11-13" fill="none" stroke="#0f2d4a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</div>
+          <div className="st-foil-top"><Mark />GigKavach</div>
           <div><span className="st-foil-name">Ravi Kumar</span><span>Shield {name}</span></div>
           <div className="st-foil-pct"><strong>{pct}%</strong><span>of daily earnings protected</span></div>
         </div>
@@ -164,8 +165,8 @@ export default function Story() {
   return (
     <div ref={root} className="story" data-plain={plain || undefined}>
       <canvas ref={canvas} className="st-canvas" aria-hidden="true" />
-      <header className="st-top"><button type="button" className="st-logo" onClick={() => goTo(0)}><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="#16be85" /><path d="M12 23l6 6 11-13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</button>
-        <nav aria-label="Main"><Link to="/worker">I’m a rider</Link><Link to="/dashboard" className="st-open">Open the app</Link></nav></header>
+      <header className="st-top"><button type="button" className="st-logo" onClick={() => goTo(0)}><Mark />GigKavach</button>
+        <nav aria-label="Main"><Link to="/dashboard" className="st-open">Open the app</Link></nav></header>
       <nav className="st-rail" aria-label="Chapters"><button type="button" className="st-arrow" aria-label="Back" onClick={() => step(-1)}><ChevronUp aria-hidden /></button><ol>{CHAPTERS.map((c, i) => <li key={c}><button type="button" aria-label={c} aria-current={i === now ? 'step' : undefined} onClick={() => goTo(i)}><span>{c}</span><i /></button></li>)}</ol><button type="button" className="st-arrow" aria-label="Next" onClick={() => step(1)} disabled={now === CHAPTERS.length - 1}><ChevronDown aria-hidden /></button></nav>
 
       <main>

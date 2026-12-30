@@ -4,6 +4,7 @@ Menus and forms live in one message (the "panel") that is edited in place. Cards
 keeping, such as receipts, get a message of their own and are never overwritten.
 """
 import asyncio
+import hashlib
 import json
 import logging
 import random
@@ -29,6 +30,7 @@ _transport = None  # tests replace this
 _http = None
 _sticker_id = None
 _STICKER = Path(__file__).resolve().parent.parent / "assets" / "welcome.tgs"
+_PHOTO = _STICKER.with_name("bot-photo.jpg")
 _PARTY = "5046509860389126442"  # Telegram's own confetti effect
 _MARK = {"done": "●", "now": "◉", "todo": "○", "bad": "✕"}
 COMMANDS = {"menu": "HELP", "cover": "STATUS", "area": "RISK", "week": "REPORT", "payouts": "HISTORY", "begin": "START", "end": "STOP", "renew": "RENEW",
@@ -328,3 +330,8 @@ async def introduce() -> None:
     await _try("setMyShortDescription", short_description="Income protection for delivery workers. Pays automatically when the city stops.")
     await _try("setMyDescription", description="GigKavach watches rain, heat, air and strikes in your area. When it gets too risky to work, it pays part of your lost "
                "earnings by UPI. You never fill in a claim.\n\nThis is a student project. All payments are pretend.")
+    image = _PHOTO.read_bytes()
+    known = hashlib.sha256(image).hexdigest()
+    if await cache.get("telegram:photo") != known:  # sent only when the picture changes
+        if await _try("setMyProfilePhoto", files={"symbol": ("symbol.jpg", image, "image/jpeg")}, photo={"type": "static", "photo": "attach://symbol"}):
+            await cache.put("telegram:photo", known, 90 * 86400)

@@ -10,10 +10,12 @@
 .lg-logo svg { height: 1.8rem; }
 
 .lg-desk { position: relative; grid-column: 2; display: grid; align-content: center; padding: 40px clamp(28px, 4vw, 72px); color: #0c2540; background: #eef5f7; }
+/* The panel stays light in dark mode, so its words must stay dark there too. */
+.lg .lg-desk :is(h1, p) { color: #0c2540; }
 .lg-desk > * { width: 100%; max-width: 27rem; }
 .lg h1 { font-size: clamp(2.8rem, 4.6vw, 4.2rem); font-weight: 780; font-stretch: 112%; line-height: .95; letter-spacing: -.015em; }
 .lg-for { margin-top: .8rem; font-size: 1.15rem; line-height: 1.4; }
-.lg-desk .lg-for { color: #3b5670; }
+.lg .lg-desk .lg-for { color: #3b5670; }
 .lg-form { display: grid; gap: 1.1rem; margin-top: 1.8rem; }
 .lg-form label { display: block; margin-bottom: .35rem; font-weight: 650; font-size: 1.05rem; }
 .lg .lg-form input { width: 100%; height: 54px; padding: 0 16px; border: 2px solid #0c254040; border-radius: 10px; color: #0c2540; background: #fff; font-size: 1.1rem; }

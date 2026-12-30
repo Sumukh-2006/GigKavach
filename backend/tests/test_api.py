@@ -192,11 +192,13 @@ async def test_simulated_storm_runs_end_to_end(api, data):
 
 
 async def test_one_area_can_have_many_storms_in_a_demo(api, data):
-    """Seven afternoons, then the mornings of the same days, and each one still pays."""
+    """Seven afternoons, then the mornings and evenings of the same days, and each one still pays."""
     from datetime import datetime, time, timedelta
     clock.set_fixed(clock.to_utc(datetime.combine(clock.ist_today(clock.utcnow()) + timedelta(days=1), time(17))))
     ids = []
-    for _ in range(8):
+    for _ in range(15):
+        for key in await cache.client().keys("rate:storm:*"):  # the API allows ten a minute
+            await cache.client().delete(key)
         r = await api.post("/demo/storm", headers=data, json=dict(pincode="560034", kind="storm", hours=2))
         assert r.status_code == 202, r.text
         ids.append(r.json()["id"])
@@ -208,7 +210,7 @@ async def test_one_area_can_have_many_storms_in_a_demo(api, data):
     last = (await api.get(f"/demo/storm/{ids[-1]}", headers=data)).json()
     assert last["finished"] and last["paid_count"] >= 1
     long = await api.post("/demo/storm", headers=data, json=dict(pincode="560034", kind="storm", hours=6))
-    assert long.status_code == 409  # a six-hour morning storm would run into the afternoon one
+    assert long.status_code == 409  # six hours would run into the next storm, or past midnight
 
 
 async def test_share_links_open_one_page_for_one_worker_and_can_expire(api):
