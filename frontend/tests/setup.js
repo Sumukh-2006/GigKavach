@@ -1,46 +1,21 @@
-/**
- * Vitest global test setup
- * Runs once before all test files.
- */
 import '@testing-library/jest-dom';
+import { cleanup } from '@testing-library/react';
+import { server } from './server';
+import { resetClients } from '../src/api/client';
 
-// ── Mock leaflet (Leaflet uses DOM APIs not available in jsdom) ──────────────
-vi.mock('leaflet', () => ({
-  default: {
-    map: vi.fn(() => ({
-      setView: vi.fn().mockReturnThis(),
-      remove: vi.fn(),
-    })),
-    tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
-    circleMarker: vi.fn(() => ({
-      addTo: vi.fn().mockReturnThis(),
-      bindPopup: vi.fn().mockReturnThis(),
-      on: vi.fn().mockReturnThis(),
-    })),
-    DomUtil: {
-      get: vi.fn(() => null),
-    },
-  },
-}));
-
-// ── Silence ResizeObserver (not in jsdom) ────────────────────────────────────
-global.ResizeObserver = class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
-// ── Suppress recharts SVG warnings ──────────────────────────────────────────
-const originalError = console.error;
-beforeAll(() => {
-  console.error = (...args) => {
-    if (
-      typeof args[0] === 'string' &&
-      (args[0].includes('SVGElement') || args[0].includes('recharts'))
-    ) return;
-    originalError(...args);
-  };
+// jsdom has no layout, map or live-stream support.
+vi.mock('leaflet', () => {
+  const layer = () => ({ addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis(), clearLayers: vi.fn() });
+  return { default: { map: vi.fn(() => ({ setView: vi.fn().mockReturnThis(), remove: vi.fn(), invalidateSize: vi.fn() })), tileLayer: vi.fn(layer), circleMarker: vi.fn(layer), layerGroup: vi.fn(layer) } };
 });
-afterAll(() => {
-  console.error = originalError;
-});
+// Newer Node versions define an empty localStorage that hides the test browser's.
+for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(globalThis, name, { value: globalThis.jsdom.window[name], configurable: true });
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.EventSource = class { static all = []; constructor(url) { this.url = url; globalThis.EventSource.all.push(this); } addEventListener() {} close() { this.closed = true; } };
+// Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here.
+AbortSignal.timeout = () => undefined;
+Element.prototype.scrollTo = () => {};
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => { cleanup(); server.resetHandlers(); localStorage.clear(); sessionStorage.clear(); resetClients(); globalThis.EventSource.all = []; });
+afterAll(() => server.close());

@@ -29,6 +29,12 @@ async def _mysql_up() -> bool:
         return False
 
 
+@router.get("/alive")
+async def alive():
+    """This process is running. The front door uses it, so pages still open when a database is down."""
+    return {"status": "ok"}
+
+
 @router.get("/health")
 async def health():
     mysql, redis = await asyncio.gather(_mysql_up(), cache.ping())

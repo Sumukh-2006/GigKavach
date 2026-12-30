@@ -1,0 +1,37 @@
+import { http, HttpResponse } from 'msw';
+import { ApiError, staff } from '../src/api/client';
+import { API, server } from './server';
+
+const signIn = () => staff.saveSession({ access_token: 'old', refresh_token: 'r1', role: 'admin', name: 'Asha' });
+
+test('an expired login is refreshed once and shared by parallel requests', async () => {
+  signIn();
+  let refreshes = 0;
+  server.use(
+    http.get(API + '/thing', ({ request }) => request.headers.get('authorization') === 'Bearer new' ? HttpResponse.json({ ok: 1 }) : HttpResponse.json({ detail: 'Please log in again' }, { status: 401 })),
+    http.post(API + '/auth/refresh', () => { refreshes += 1; return HttpResponse.json({ access_token: 'new', role: 'admin' }); }));
+  expect(await Promise.all([staff.get('/thing'), staff.get('/thing'), staff.get('/thing')])).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
+  expect(refreshes).toBe(1);
+});
+
+test('a login that cannot be refreshed is ended', async () => {
+  signIn();
+  server.use(http.get(API + '/thing', () => HttpResponse.json({ detail: 'x' }, { status: 401 })), http.post(API + '/auth/refresh', () => HttpResponse.json({ detail: 'x' }, { status: 401 })));
+  await expect(staff.get('/thing')).rejects.toThrow(ApiError);
+  expect(staff.session()).toBeNull();
+});
+
+test('reading is tried again after a network failure, but a change never is', async () => {
+  signIn();
+  let reads = 0, writes = 0;
+  server.use(http.get(API + '/thing', () => (++reads === 1 ? HttpResponse.error() : HttpResponse.json({ ok: 1 }))), http.post(API + '/thing', () => { writes += 1; return HttpResponse.error(); }));
+  expect(await staff.get('/thing')).toEqual({ ok: 1 });
+  await expect(staff.post('/thing', {})).rejects.toThrow(/reach/i);
+  expect([reads, writes]).toEqual([2, 1]);
+});
+
+test("the server's own explanation is shown", async () => {
+  signIn();
+  server.use(http.post(API + '/thing', () => HttpResponse.json({ detail: 'Only a held payout can be sent again' }, { status: 409 })));
+  await expect(staff.post('/thing')).rejects.toThrow('Only a held payout can be sent again');
+});

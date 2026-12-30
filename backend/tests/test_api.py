@@ -15,7 +15,7 @@ from utils import clock
 
 OPEN = {("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/refresh"), ("POST", "/api/v1/auth/logout"),
         ("POST", "/api/v1/auth/worker/code"), ("POST", "/api/v1/auth/worker/login"), ("POST", "/api/v1/webhooks/payments"),
-        ("GET", "/api/v1/health"), ("GET", "/api/v1/live")}  # live checks its own one-time ticket
+        ("GET", "/api/v1/health"), ("GET", "/api/v1/alive"), ("GET", "/api/v1/live")}  # live checks its own one-time ticket
 
 
 @pytest.fixture
@@ -254,3 +254,9 @@ async def test_login_and_pages_work_without_redis(api, data, monkeypatch):
     h = (await api.get("/health")).json()
     assert h["redis"] is False and h["status"] == "degraded"
     cache.reset_breaker()
+
+
+async def test_weekly_totals_start_on_mondays(api, data):
+    from datetime import date
+    weeks = (await api.get("/analytics?weeks=8", headers=data)).json()["weeks"]
+    assert len(weeks) >= 8 and all(date.fromisoformat(w["week"]).weekday() == 0 for w in weeks)

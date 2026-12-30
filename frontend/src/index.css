@@ -61,6 +61,11 @@
 }
 
 @layer components {
+  /* Let wide tables scroll inside their card instead of stretching the page. */
+  main .grid > * {
+    @apply min-w-0;
+  }
+
   /* Sidebar Styling */
   .sidebar {
     @apply bg-gradient-to-b from-gigkavach-navy to-gigkavach-navy-light;

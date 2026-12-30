@@ -1,8 +1,10 @@
-FROM node:22-alpine
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-# Increase npm timeout and add retries
-RUN npm ci --legacy-peer-deps --include=optional --maxsockets=5 --timeout=120000
+RUN npm ci --no-audit --no-fund
 COPY . .
-EXPOSE 3000
-CMD ["npm", "run", "dev", "--", "--host"]
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv

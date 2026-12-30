@@ -94,7 +94,7 @@ async def dashboard():
 @router.get("/analytics")
 async def analytics(weeks: int = Query(8, ge=1, le=26)):
     since = clock.utcnow() - timedelta(weeks=weeks)
-    weekly = await db.fetch("SELECT MIN(day) AS week, SUM(premiums) AS premiums, SUM(payouts) AS payouts, SUM(payout_count) AS payout_count "
+    weekly = await db.fetch("SELECT MIN(DATE_SUB(day, INTERVAL WEEKDAY(day) DAY)) AS week, SUM(premiums) AS premiums, SUM(payouts) AS payouts, SUM(payout_count) AS payout_count "
                             "FROM v_daily_money WHERE day >= :d GROUP BY YEARWEEK(day, 3) ORDER BY week", d=clock.ist_today(since))
     causes = await db.fetch("SELECT e.cause, COUNT(DISTINCT e.id) AS events, COUNT(DISTINCT c.id) AS claims, COALESCE(SUM(p.amount), 0) AS paid FROM dci_events e "
                             "LEFT JOIN claims c ON c.event_id = e.id LEFT JOIN payouts p ON p.claim_id = c.id AND p.status = 'paid' WHERE e.started_at > :s "

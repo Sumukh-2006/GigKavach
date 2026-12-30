@@ -113,8 +113,8 @@ async def _fill(rng: random.Random, now: datetime) -> None:
                              "is_simulated) VALUES (:id, :p, :cause, :s, :a, :b, :b, TRUE)", events)
         await db.run_many(c, "INSERT INTO claims (id, worker_id, event_id, policy_id, claim_date, status, lost_minutes, "
                              "shift_minutes, baseline, multiplier, multiplier_source, loss_amount, limit_amount, amount, "
-                             "fraud_score, fraud_source, reasons, created_at, assessed_at) VALUES (:i, :w, :e, :p, :d, :st, "
-                             ":lost, :shift, :base, :m, 'model', :loss, :lim, :a, :f, 'model', :why, :t, :done)", claims)
+                             "fraud_score, fraud_source, reasons, created_at, assessed_at, review_due_at) VALUES (:i, :w, :e, :p, :d, :st, "
+                             ":lost, :shift, :base, :m, 'model', :loss, :lim, :a, :f, 'model', :why, :t, :done, :due)", claims)
         await db.run_many(c, "INSERT INTO payouts (id, claim_id, part, amount, upi_id, status, gateway, gateway_ref, attempts, "
                              "created_at, updated_at, paid_at) VALUES (:i, :c, :part, :a, :u, 'paid', 'mock', :r, 1, :t, :p, :p)", payouts)
         await db.run_many(c, "INSERT INTO mock_transfers VALUES (:i, :r, :u, :a, :p)", transfers)
@@ -158,23 +158,33 @@ def _history(rng, uid, now, workers, policies, budget):
             status = "blocked" if roll < .015 else "review" if roll < .04 else "approved"
             fraud = rng.uniform(*{"blocked": (.75, .95), "review": (.35, .65), "approved": (.02, .28)}[status])
             claim_id = uid()
+            # A review is always settled within 48 hours, so only very recent ones can still be waiting.
+            done = end + timedelta(minutes=10)
+            reviewed = status == "review"
+            if reviewed and done + timedelta(hours=48) <= now:
+                status = "approved"
             reason = {"blocked": "The same device was used by several accounts",
-                      "review": "Location readings didn't match the affected area"}.get(status)
+                      "review": "Location readings didn't match the affected area"}.get("review" if reviewed else status)
             claims.append(dict(i=claim_id, w=w["id"], e=event["id"], p=policy["i"], d=day, st=status, lost=lost,
                                shift=length * 60, base=base, m=mult, loss=loss, lim=limit,
                                a=0 if status == "blocked" else amount, f=round(fraud, 4),
-                               why=[reason] if reason else [], t=start, done=end + timedelta(minutes=10)))
+                               why=[reason] if reason else [], t=start, done=done, due=done + timedelta(hours=48) if status == "review" else None))
             if reason:
                 flags.append(dict(w=w["id"], c=claim_id, rule="shared_device" if status == "blocked" else "zone_mismatch",
                                   s="block" if status == "blocked" else "review", d=reason, t=end))
             if status == "blocked":
                 continue
-            pay = amount if status == "approved" else round(amount / 2, 2)
-            pid, ref = uid(), f"MOCK-SEED-{len(payouts) + 1:06d}"
-            paid = end + timedelta(minutes=10, seconds=rng.randint(2, 90))
-            payouts.append(dict(i=pid, c=claim_id, part="main", a=pay, u=w["upi"], r=ref, t=end + timedelta(minutes=10), p=paid))
-            transfers.append(dict(i=pid, r=ref, u=w["upi"], a=pay, p=paid))
-            spent += pay
+            # A reviewed claim is paid in two halves.
+            half = round(amount / 2, 2)
+            parts = [("main", half if reviewed else amount, timedelta(seconds=rng.randint(2, 90)))]
+            if reviewed and status == "approved":
+                parts.append(("balance", round(amount - half, 2), timedelta(hours=rng.randint(3, 40))))
+            for part, pay, after in parts:
+                pid, ref, approved = uid(), f"MOCK-SEED-{len(payouts) + 1:06d}", done if part == "main" else done + after
+                paid = done + after if part == "main" else approved + timedelta(seconds=rng.randint(2, 90))
+                payouts.append(dict(i=pid, c=claim_id, part=part, a=pay, u=w["upi"], r=ref, t=approved, p=paid))
+                transfers.append(dict(i=pid, r=ref, u=w["upi"], a=pay, p=paid))
+                spent += pay
     return events, claims, payouts, transfers, flags, _scores(rng, now, events)
 
 

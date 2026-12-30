@@ -28,3 +28,12 @@ async def test_seeding_twice_does_not_duplicate():
     await seed.run()
     assert await db.scalar("SELECT COUNT(*) FROM workers") == 200
     assert await db.scalar("SELECT COUNT(*) FROM admins") == 2
+
+
+async def test_demo_reviews_follow_the_48_hour_rule():
+    await seed.run()
+    assert await db.scalar("SELECT COUNT(*) FROM claims WHERE status = 'review' AND (review_due_at IS NULL OR review_due_at <= :n)", n=clock.utcnow()) == 0
+    assert await db.scalar("SELECT COUNT(*) FROM payouts WHERE part = 'balance'") > 0
+    # Everything approved was paid in full.
+    assert await db.scalar("SELECT COUNT(*) FROM (SELECT c.id FROM claims c LEFT JOIN payouts p ON p.claim_id = c.id WHERE c.status = 'approved' "
+                           "GROUP BY c.id, c.amount HAVING ABS(COALESCE(SUM(p.amount), 0) - c.amount) > 0.01) x") == 0

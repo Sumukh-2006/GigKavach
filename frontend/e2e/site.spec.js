@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+
+const SHOTS = process.env.SHOTS;
+const shot = (page, name, fullPage = true) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }) : null);
+
+async function signIn(page, who = 'admin') {
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill(`${who}@gigkavach.local`);
+  await page.getByLabel('Password').fill(process.env[`${who.toUpperCase()}_PASSWORD`]);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Workers covered now')).toBeVisible();
+}
+
+/** Fails the test if the page logs an error or a request fails. */
+function watch(page) {
+  const problems = [];
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(String(e)));
+  page.on('response', (r) => r.url().includes('/api/') && r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
+  return problems;
+}
+
+test('every page opens with real data and no errors', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+  for (const [path, text] of [['dashboard', 'System health'], ['heatmap', 'All areas'], ['workers', 'in total'], ['payouts', 'in total'], ['analytics', 'Paid by cause'], ['fraud', 'Fraud model'], ['demo', 'New disruption'], ['simulator', 'Chat as an existing worker'], ['settings', 'Failed jobs']]) {
+    await page.goto(`/${path}`);
+    await expect(page.getByText(text).first()).toBeVisible();
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+    await shot(page, path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} fits the screen`).toBe(true);
+  }
+  expect(problems).toEqual([]);
+});
+
+test('a new worker joins in chat, a storm hits, and the same amount shows everywhere', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/simulator');
+  await page.getByRole('button', { name: 'New worker' }).click();
+  await page.getByRole('button', { name: 'Sign up in one click' }).click();
+  await expect(page.getByText('Signed up. Cover starts')).toBeVisible();
+  await expect(page.getByText('Shield Plus').last()).toBeVisible();
+  const phone = (await page.getByText('Chat simulator, as').textContent()).replace(/\D/g, '');
+  await page.getByRole('button', { name: 'Skip the wait' }).click();
+  await expect(page.getByText('Cover has started.')).toBeVisible();
+  await shot(page, 'chat');
+
+  await page.getByRole('link', { name: 'Demo console' }).click();
+  await page.getByLabel('Type').selectOption('storm');
+  await page.getByLabel('Length').selectOption('2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('Finished')).toBeVisible({ timeout: 40000 });
+  await expect(page.getByLabel('done')).toHaveCount(6);
+  await shot(page, 'storm');
+
+  await page.getByRole('link', { name: 'Chat simulator' }).click();
+  await page.getByRole('button', { name: new RegExp(`Worker ${phone.slice(-4)}`) }).click();
+  const paid = page.getByText(/₹[\d.,]+/).filter({ hasText: /UPI|MOCK|paid|sent/i }).last();
+  await expect(paid).toBeVisible();
+  const amount = (await paid.textContent()).match(/₹([\d,]+(?:\.\d+)?)/)[1].replace(/,/g, '');
+  await shot(page, 'chat-paid');
+
+  await page.goto(`/payouts?q=${phone.slice(-4)}`);
+  const row = page.getByRole('row').filter({ hasText: `Worker ${phone.slice(-4)}` });
+  await expect(row).toHaveCount(1);
+  expect(Number((await row.textContent()).match(/₹([\d,]+\.\d\d)/)[1].replace(/,/g, ''))).toBeCloseTo(Number(amount), 1);
+  await row.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByText('Status changes')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a worker signs in with a code from chat and sees only their own page', async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin);
+  await admin.goto('/simulator');
+  await admin.getByRole('button', { name: /Bengaluru|Koramangala|Indiranagar/ }).first().click();
+  const heading = await admin.getByText('Chat simulator, as').textContent();
+  const contacts = await admin.evaluate(async () => (await (await fetch('/api/v1/chat/contacts', { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()));
+  const me = contacts.find((c) => heading.includes(c.name));
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 12.936, longitude: 77.625 }, permissions: ['geolocation'] })).newPage();
+  await phone.goto('/worker');
+  await phone.getByLabel('Phone number').fill(me.phone.slice(3));
+  await phone.getByRole('button', { name: 'Send code' }).click();
+  const code = (await admin.getByText(/\b\d{6}\b/).last().textContent()).match(/\b\d{6}\b/)[0];
+  await phone.getByLabel('Code').fill(code);
+  await phone.getByRole('button', { name: 'Open my page' }).click();
+  await expect(phone.getByText(`Hello, ${me.name}`)).toBeVisible();
+  await expect(phone.getByText('Your cover')).toBeVisible();
+  await shot(phone, 'worker-today', false);
+  if (await phone.getByRole('button', { name: 'Start work' }).isVisible()) await phone.getByRole('button', { name: 'Start work' }).click();
+  await expect(phone.getByText("You're in Koramangala")).toBeVisible();
+  await phone.getByRole('button', { name: 'End shift' }).click();
+  await expect(phone.getByRole('button', { name: 'Start work' })).toBeVisible();
+  await phone.getByRole('link', { name: 'Payouts' }).click();
+  await expect(phone.getByText('Your claims and payouts')).toBeVisible();
+  await phone.getByRole('link', { name: 'Profile' }).click();
+  await expect(phone.getByText('Trust score')).toBeVisible();
+  await shot(phone, 'worker-profile', false);
+
+  // A private link from chat opens one page with no login.
+  await admin.getByRole('button', { name: 'HISTORY', exact: true }).click();
+  const link = await admin.locator('a[href*="/link/"]').last().getAttribute('href');
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(link);
+  await expect(stranger.getByText('Your claims and payouts')).toBeVisible();
+});
+
+test('a demo visitor can look and simulate, but not change settings', async ({ page }) => {
+  await signIn(page, 'demo');
+  await page.goto('/settings');
+  await expect(page.getByText('Visitors can look')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await page.goto('/demo');
+  await expect(page.getByRole('button', { name: 'Reset demo data' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+});
+
+test('pages fit a phone screen', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })).newPage();
+  await signIn(page);
+  for (const path of ['dashboard', 'heatmap', 'workers', 'payouts', 'fraud', 'demo', 'simulator', 'settings', 'analytics']) {
+    await page.goto(`/${path}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+    if (['dashboard', 'simulator'].includes(path)) await shot(page, `phone-${path}`, false);
+  }
+});
