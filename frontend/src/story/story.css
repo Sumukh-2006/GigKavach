@@ -74,8 +74,15 @@
 .st-dial strong { display: block; font-size: min(22vh, 15vw); font-weight: 800; font-stretch: 88%; line-height: .85; }
 .st-dial span { color: var(--soft); font-size: 1.2rem; }
 
-.st-day { height: 460vh; }
-.st-track { display: flex; align-items: center; gap: clamp(28px, 4vw, 64px); width: max-content; height: 100%; padding: 60px 14vw 12vh max(24px, calc((100vw - 1280px) / 2)); will-change: transform; }
+.st-day { height: 125vh; }
+.st-ride { height: 100%; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; cursor: grab; } .st-ride::-webkit-scrollbar { display: none; } .st-ride[data-held] { cursor: grabbing; user-select: none; } .st-ride:focus-visible { outline: 3px solid var(--go); outline-offset: -6px; }
+@media (hover: hover) and (pointer: fine) { .st-ride { overflow-x: hidden; touch-action: pan-y; } }
+.st-times { position: absolute; left: 50%; bottom: clamp(18px, 4vh, 40px); display: flex; align-items: center; gap: 14px; width: min(46rem, calc(100vw - 48px)); transform: translateX(-50%); }
+.st-times ol { position: relative; flex: 1; display: flex; justify-content: space-between; } .st-times ol::before, .st-times ol::after { content: ''; position: absolute; left: 10%; right: 10%; top: 9px; height: 3px; border-radius: 3px; background: var(--edge); } .st-times ol::after { background: var(--go); transform: scaleX(var(--ride, 0)); transform-origin: 0 50%; transition: transform .3s; }
+.st-times li { flex: 1; } .st-times li button { position: relative; z-index: 1; display: grid; justify-items: center; gap: 5px; width: 100%; padding: 2px 0 4px; font-size: .95rem; line-height: 1.15; color: var(--soft); } .st-times li i { width: 17px; height: 17px; border: 3px solid var(--edge); border-radius: 50%; background: #17324c; transition: background .2s, border-color .2s, transform .2s; }
+.st-times li button:hover, .st-times [aria-current] { color: var(--ink) !important; } .st-times li button:hover i { border-color: var(--go); } .st-times [aria-current] { font-weight: 700; } .st-times [aria-current] i { border-color: #fff; background: var(--go); transform: scale(1.2); }
+.st-turn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--ink); transition: opacity .2s, background .2s; } .st-turn:hover { background: var(--go); color: #04231a; } .st-turn:disabled { opacity: .35; pointer-events: none; }
+.st-track { display: flex; align-items: center; gap: clamp(28px, 4vw, 64px); width: max-content; height: 100%; padding: 56px 14vw 104px max(24px, calc((100vw - 1280px) / 2)); }
 .st-day-title { width: min(80vw, 30rem); }
 .st-day-title p { margin-top: 1rem; color: var(--soft); }
 .st-track article { width: min(80vw, 25rem); }
@@ -130,7 +137,7 @@
   .st-rail { inset: auto 0 0; top: auto; transform: none; padding: 0 8px 6px; } .st-rail ol { display: flex; gap: 5px; } .st-rail li { flex: 1; }
   .st-rail button { padding: 14px 0 4px; } .st-rail span { display: none; } .st-rail i, .st-rail [aria-current] i { width: 100%; height: 5px; }
   .st-rail .st-arrow, .st-keys { display: none; } .st-rail ol { margin: 0; } .st-tag { padding: .35rem .7rem .4rem; font-size: .92rem; }
-  .st-hero-foot { bottom: 60px; } .st-hero-foot p { font-size: 1.15rem; }
+  .st-times { bottom: 46px; width: calc(100vw - 20px); } .st-times li button { font-size: .82rem; } .st-turn { display: none; } .st-track { padding-bottom: 128px; } .st-hero-foot { bottom: 60px; } .st-hero-foot p { font-size: 1.15rem; }
   .st-see .st-stick { padding-bottom: 56px; }
   .st-score .st-stick { display: block; } .st-score-text { position: absolute; left: 24px; right: 24px; bottom: 44px; } .st-score ul { gap: .45rem; margin-top: .8rem; }
   .st-dial { left: 50%; top: 27%; } .st-dial strong { font-size: 11vh; } .st-score h2 { font-size: 2.1rem; }
@@ -145,7 +152,7 @@
 @media (prefers-reduced-motion: reduce) {
   .st-hero { height: 100vh; } .st-see, .st-score, .st-day, .st-money { height: auto; }
   .st-plan { height: auto; } .st-see .st-stick { height: 100vh; } .st-day .st-stick, .st-money .st-stick { position: static; height: auto; } .st-score .st-stick { position: relative; }
-  .st-track { flex-wrap: wrap; width: auto; height: auto; padding: 100px 24px; } .st-check { position: static; min-height: 0; }
+  .st-ride { height: auto; } .st-times { display: none; } .st-track { flex-wrap: wrap; width: auto; height: auto; padding: 100px 24px; } .st-check { position: static; min-height: 0; }
   .st-space { position: static; display: grid; gap: 24px; justify-items: center; padding: 200px 24px 100px; } .st-gate { position: static; }
   .story *, .story *::before { transition: none !important; }
 }

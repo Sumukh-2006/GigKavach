@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { Foil } from '../components/common/Foil';
 import { Mark } from '../components/common/Mark';
 import { Board } from './Board';
+import { Day } from './Day';
+import { rideBy } from './ride';
 import { createScene } from './scene';
 import { findStops, nextStop } from './stops';
 import { Street } from './Street';
@@ -99,18 +101,19 @@ export default function Story() {
 
   useEffect(() => {
     const page = root.current; const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const chapters = [...page.querySelectorAll('[data-chapter]')]; const track = page.querySelector('.st-track'); const gates = [...page.querySelectorAll('.st-gate')]; const cards = [...page.querySelectorAll('.st-check')];
+    const chapters = [...page.querySelectorAll('[data-chapter]')]; const ride = page.querySelector('.st-ride'); const gates = [...page.querySelectorAll('.st-gate')]; const cards = [...page.querySelectorAll('.st-check')];
     let raf = 0; let alive = true; let seen = -1;
     const smooth = document.documentElement.style.scrollBehavior; document.documentElement.style.scrollBehavior = 'auto';
 
+    // In Ravi's afternoon the weather follows his day, so it clears up as the strip moves on, not as the page does.
+    const afternoon = (f, edge) => { const far = ride.scrollWidth - ride.clientWidth; const day = still ? 0.5 : 0.15 + 0.7 * (far > 0 ? clamp(ride.scrollLeft / far) : 0); return f < edge ? Math.max(0, f / edge) * day : f < 1 - edge ? day : Math.min(0.9999, day + ((f - 1 + edge) / edge) * (1 - day)); };
     const update = () => {
       raf = 0; const vh = window.innerHeight; let at = 0;
       chapters.forEach((el, i) => {
         const r = el.getBoundingClientRect(); const p = clamp(-r.top / Math.max(1, r.height - vh)); el.style.setProperty('--p', p.toFixed(4));
         // Within its own chapter the picture follows the scroll; between two chapters it blends over the join.
-        if (r.top <= vh * 0.5) at = i + clamp((vh * 0.5 - r.top) / r.height, 0, 0.9999);
+        if (r.top <= vh * 0.5) at = i + (i === 3 ? afternoon((vh * 0.5 - r.top) / r.height, (vh * 0.5) / r.height) : clamp((vh * 0.5 - r.top) / r.height, 0, 0.9999));
         if (i === 2) { const s = scoreAt(p); if (score.current) score.current.textContent = s; el.style.setProperty('--score', s); el.toggleAttribute('data-on', s >= 65); }
-        if (i === 3 && !still) track.style.transform = `translate3d(${-clamp(p * 1.06) * Math.max(0, track.scrollWidth - el.clientWidth)}px,0,0)`;
         if (i === 5 && !still) gates.forEach((g, n) => { const z = (clamp(p / 0.9) * (gates.length - 1) - n) * 1000; const far = n === gates.length - 1 ? Math.min(z, 0) : z; g.style.transform = `translate(-50%,-50%) translate3d(0,0,${far}px)`; g.style.opacity = far > 0 ? clamp(1 - far / 330) : clamp(1 + (far + 300) / 480); g.style.visibility = far > 340 ? 'hidden' : 'visible'; });
       });
       cards.forEach((c, i) => { const nextTop = cards[i + 1]?.getBoundingClientRect().top; const under = nextTop === undefined || still ? 0 : clamp(1 - (nextTop - c.getBoundingClientRect().top) / c.offsetHeight); c.style.setProperty('--under', under.toFixed(3)); });
@@ -126,8 +129,8 @@ export default function Story() {
       setPlain(!scene.current); page.toggleAttribute('data-ready', true); update();
       if (window.__story !== undefined) window.__story = scene.current;
     });
-    update(); window.addEventListener('scroll', ask, { passive: true }); window.addEventListener('resize', ask); window.addEventListener('pointermove', point, { passive: true });
-    return () => { alive = false; cancelAnimationFrame(raf); document.documentElement.style.scrollBehavior = smooth; window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask); window.removeEventListener('pointermove', point); scene.current?.destroy(); scene.current = null; };
+    update(); window.addEventListener('scroll', ask, { passive: true, capture: true }); /* the strip's own scroll too */ window.addEventListener('resize', ask); window.addEventListener('pointermove', point, { passive: true });
+    return () => { alive = false; cancelAnimationFrame(raf); document.documentElement.style.scrollBehavior = smooth; window.removeEventListener('scroll', ask, true); window.removeEventListener('resize', ask); window.removeEventListener('pointermove', point); scene.current?.destroy(); scene.current = null; };
   }, []);
 
   const goTo = (i) => { const el = root.current.querySelectorAll('[data-chapter]')[i]; scrollTo(el.offsetTop + (i && i < CHAPTERS.length - 1 ? Math.min(window.innerHeight * 0.12, 90) : 0)); };
@@ -148,6 +151,7 @@ export default function Story() {
       if (still && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return; // with less motion the page is plain, so these scroll it as usual
       e.preventDefault(); if (e.repeat && e.timeStamp - last < 450) return;
       last = e.timeStamp;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ride = root.current.querySelector('.st-ride'); const r = ride.getBoundingClientRect(); const middle = window.innerHeight / 2; if (r.top <= middle && r.bottom >= middle && rideBy(ride, by)) return; } // sideways through the afternoon first, then on
       if (!step(by) && by > 0) root.current.querySelector('.st-board').focus({ preventScroll: true });
     };
     const letGo = () => { heading.current.until = 0; };
@@ -177,8 +181,7 @@ export default function Story() {
           <div className="st-dial"><strong ref={score}>12</strong><span>out of 100</span></div>
         </div></section>
 
-        <section data-chapter className="st-day"><div className="st-stick"><div className="st-track"><div className="st-day-title"><h2>One afternoon for Ravi</h2><p>An example. Keep scrolling to move through his day.</p></div>
-          {MOMENTS.map(([time, title, text, art]) => <article key={time}><time>{time}</time><div className="st-art">{art}</div><h3>{title}</h3><p>{text}</p></article>)}</div></div></section>
+        <section data-chapter className="st-day"><div className="st-stick"><Day moments={MOMENTS} /></div></section>
 
         <section data-chapter className="st-checks st-pad"><div className="st-head"><h2>Four questions before money moves</h2><p>They take under a second, and Ravi doesn’t have to answer any of them.</p></div>
           {CHECKS.map(([q, a, art], i) => <article key={q} className="st-check" style={{ '--i': i }}><div><h3>{q}</h3><p>{a}</p></div>{art}</article>)}</section>

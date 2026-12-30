@@ -42,8 +42,8 @@ export function startCursor(el) {
   const read = () => {
     enter(zoneOf(at.target)); const text = zone.mode === 'free' && onWords(at.target, at.x, at.y) ? at.target : null;
     if (text !== words) { words?.removeAttribute('data-cur-text'); text?.setAttribute('data-cur-text', ''); words = text; }
-    const card = at.target?.closest?.('.person, .st-tile'); if (card !== lit) { lit?.style.removeProperty('--glow'); lit = card; halo.toggleAttribute('data-light', Boolean(card)); }
-    if (lit) { const r = lit.getBoundingClientRect(); lit.style.setProperty('--gx', `${Math.round(at.x - r.left)}px`); lit.style.setProperty('--gy', `${Math.round(at.y - r.top)}px`); lit.style.setProperty('--glow', 1); }
+    const card = at.target?.closest?.('.person, .st-tile'); if (card !== lit) { lit?.style.removeProperty('--cur-lit'); lit = card; halo.toggleAttribute('data-light', Boolean(card)); }
+    if (lit) { const r = lit.getBoundingClientRect(); lit.style.setProperty('--gx', `${Math.round(at.x - r.left)}px`); lit.style.setProperty('--gy', `${Math.round(at.y - r.top)}px`); lit.style.setProperty('--cur-lit', 1); }
   };
   const draw = (time) => {
     const dt = Math.max(0.004, Math.min(0.032, (time - last) / 1000)); // the first frame can be stamped a little before the event that asked for it
@@ -64,7 +64,7 @@ export function startCursor(el) {
   };
   const frame = (time) => { try { draw(time); } catch (error) { console.error(error); stop(); } }; // whatever goes wrong here, the normal cursor comes back
   const wake = () => { if (!raf && seen) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const hide = () => { if (!seen) return; seen = false; cancelAnimationFrame(raf); raf = 0; el.classList.remove('is-on'); root.classList.remove('gk-cursor'); letGo(); words?.removeAttribute('data-cur-text'); words = null; lit?.style.removeProperty('--glow'); lit = null; zone = { mode: 'free' }; asked = zone; };
+  const hide = () => { if (!seen) return; seen = false; cancelAnimationFrame(raf); raf = 0; el.classList.remove('is-on'); root.classList.remove('gk-cursor'); letGo(); words?.removeAttribute('data-cur-text'); words = null; lit?.style.removeProperty('--cur-lit'); lit = null; zone = { mode: 'free' }; asked = zone; };
   const move = (e) => {
     if (e.pointerType !== 'mouse') { hide(); return; } at.x = e.clientX; at.y = e.clientY; at.target = e.target; at.fresh = true;
     if (!seen) { seen = true; place.jump({ x: at.x, y: at.y }); root.classList.add('gk-cursor'); el.classList.add('is-on'); } wake();

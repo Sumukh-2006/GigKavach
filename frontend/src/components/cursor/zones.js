@@ -3,7 +3,7 @@
 const ZONES = [
   ['input, textarea, select, option, [contenteditable=true], :disabled, [aria-disabled=true], .st-lens', 'off'], // writing, choosing and switched-off things keep the browser's own cursor
   ['.range-end', 'side'], ['.range-window', 'drag'], ['.money-plot', 'point'],
-  ['.matrix button', 'frame', 'Inspect'], [':is(button, a).person, .st-tile', 'drag', 'View'], ['.st-board', 'drag', 'Drag'],
+  ['.matrix button', 'frame', 'Inspect'], [':is(button, a).person, .st-tile', 'drag', 'View'], ['.st-board', 'drag', 'Drag'], ['.st-ride', 'side', 'Drag'],
   ['.side-link', 'nav'], ['a[href], button, summary, [role=button], [role=slider], label[for], .st-plans label', 'wrap'],
   ['.city-canvas', 'aim', 'Explore'], ['.leaflet-container', 'aim', 'Explore'], ['.rings-dial', 'point'],
   ['.pay-row', 'frame'],

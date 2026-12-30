@@ -176,6 +176,11 @@ test('with the server off, payouts and analytics still show the recording, and n
   await expect(page.getByText(/isn't in the recording/)).toHaveCount(0); expect(errors).toEqual([]);
 });
 
+test('the pictures of the pages can never be old copies', async ({ page }) => {
+  await page.goto('/'); await page.waitForSelector('.story[data-ready]'); const all = await page.locator('.st-tile img').evaluateAll((els) => [...new Set(els.map((el) => el.src))]); expect(all).toHaveLength(9);
+  for (const src of all) { expect(src).toMatch(/\/assets\/\w+-[\w-]{8}\.webp$/); const r = await page.request.get(src); expect(r.headers()['content-type']).toBe('image/webp'); } // a new picture gets a new name
+});
+
 test('the story opens, moves chapter by chapter, and leads into the app', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/');
@@ -200,8 +205,8 @@ test('the story works with less motion, and without WebGL', async ({ browser }) 
   const calm = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
   await calm.goto('/');
   await calm.waitForSelector('.story[data-ready]');
-  await calm.getByText('Seconds later').scrollIntoViewIfNeeded();
-  await expect(calm.getByText('Seconds later')).toBeInViewport();
+  await calm.locator('.st-track time', { hasText: 'Seconds later' }).scrollIntoViewIfNeeded();
+  await expect(calm.locator('.st-track time', { hasText: 'Seconds later' })).toBeInViewport();
   const plain = await (await browser.newContext()).newPage();
   await plain.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await plain.goto('/');
@@ -215,15 +220,39 @@ const settled = async (page) => { let last = -1; await expect.poll(async () => {
 test('the arrow keys and the arrow buttons walk through the whole story', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('.story[data-ready]');
-  const seen = new Set(); let y = 0;
-  for (let i = 0; i < 40; i += 1) {
-    await page.keyboard.press(i % 2 ? 'ArrowDown' : 'ArrowRight');
-    const now = await settled(page);
-    if (now === y) break;
-    expect(now).toBeGreaterThan(y); y = now;
+  const seen = new Set(); const place = () => page.evaluate(() => window.scrollY * 10 + document.querySelector('.st-ride').scrollLeft); let last = 0;
+  const still = async () => { let was = -1; await expect.poll(async () => { const at = await place(); const same = at === was; was = at; return same; }, { intervals: [120] }).toBe(true); return was; };
+  for (let i = 0; i < 50; i += 1) {
+    await page.keyboard.press('ArrowRight');
+    const now = await still();
+    if (now === last) break;
+    expect(now).toBeGreaterThan(last); last = now;
     for (const h of await page.locator('.story :is(h2, h3)').all()) if (await h.isVisible() && await h.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; })) seen.add(await h.textContent());
   }
   expect([...seen]).toEqual(expect.arrayContaining(['The same street, seen two ways', 'At 65, cover starts working', 'Rain starts', 'The rain ends', 'The money arrives', 'Was Ravi covered?', 'Is anything unclear?', 'Approved', 'Sent once', 'Choose how much to protect', 'Look around']));
+});
+
+test('Ravi’s afternoon moves sideways with a sideways swipe, and up and down goes to the next page', async ({ page }) => {
+  await page.goto('/'); await page.waitForSelector('.story[data-ready]'); const chapter = (name) => page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name }); const now = page.locator('.st-rail [aria-current]');
+  const ride = page.locator('.st-ride'); const x = () => ride.evaluate((el) => Math.round(el.scrollLeft)); const y = () => page.evaluate(() => Math.round(window.scrollY)); const pause = () => page.waitForTimeout(250);
+  const come = async () => { await chapter('One afternoon').click(); await settled(page); await page.mouse.move(640, 360); await pause(); }; await come(); const y0 = await y(); expect(await x()).toBe(0);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(60, 4); await expect.poll(x).toBeGreaterThan(270); expect(await y()).toBe(y0); await pause(); const x1 = await x();
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(-60, -4); await expect.poll(x).toBeLessThan(x1 - 150); expect(await y()).toBe(y0); await pause(); const x2 = await x();
+  for (let i = 0; i < 9; i++) await page.mouse.wheel(4, 120); await expect(now).toContainText('The checks'); expect(Math.abs((await x()) - x2)).toBeLessThan(2); // down leaves, and nothing slides sideways
+  await come(); await pause(); for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -120); await expect(now).toContainText('When cover starts');
+  await come(); await page.mouse.down(); await page.mouse.move(340, 370, { steps: 6 }); await page.mouse.up(); await expect.poll(async () => Math.abs((await x()) - x2 - 300)).toBeLessThan(12); expect(await y()).toBe(y0); // a mouse can drag it
+  const times = page.getByRole('group', { name: 'Moments of the afternoon' }); await times.getByRole('button', { name: 'Seconds later' }).click(); await expect(page.getByRole('heading', { name: 'The money arrives' })).toBeInViewport({ ratio: 1 }); await expect(times.getByRole('button', { name: 'Seconds later' })).toHaveAttribute('aria-current', 'step');
+  await times.getByRole('button', { name: '2:00 PM' }).click(); await expect(page.getByRole('heading', { name: 'Rain starts' })).toBeInViewport({ ratio: 1 }); await pause(); const x3 = await x(); await page.keyboard.press('ArrowRight'); await expect.poll(x).toBeGreaterThan(x3 + 100); expect(await y()).toBe(y0);
+  await page.waitForTimeout(700); await page.keyboard.press('ArrowDown'); await expect(now).toContainText('The checks');
+});
+
+test('on a phone Ravi’s afternoon can be read card by card, and it stays inside the screen', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true })).newPage(); await page.goto('/'); await page.waitForSelector('.story[data-ready]');
+  await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: 'One afternoon' }).click(); await settled(page); const bar = await page.getByRole('group', { name: 'Moments of the afternoon' }).boundingBox();
+  for (const [time, title] of [['2:00 PM', 'Rain starts'], ['4:10 PM', 'The amount is worked out'], ['Seconds later', 'The money arrives']]) {
+    await page.getByRole('group', { name: 'Moments of the afternoon' }).getByRole('button', { name: time }).tap(); const card = page.locator('.st-track article', { hasText: title }); await expect(card).toBeInViewport({ ratio: 1 }); const box = await card.boundingBox(); expect(box.y + box.height, title).toBeLessThanOrEqual(bar.y + 1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('at the end the arrows move the board, and Up and Back return', async ({ page }) => {
@@ -476,6 +505,11 @@ test('a trackpad swipe moves every board in every direction, and nobody gets stu
       const before = await spot(); await page.mouse.move(box.x + 40, 30); await page.mouse.wheel(0, -30); await page.mouse.move(...over); await page.mouse.wheel(0, -30); await expect.poll(async () => y0 - (await top())).toBeGreaterThan(50); expect(Math.abs((await spot())[1] - before[1])).toBeLessThan(1);
     }
   }
+});
+
+test('cards keep their own background, edge and light in both looks', async ({ page }) => {
+  await signIn(page); await page.goto('/payouts'); const card = page.locator('.card').first(); await expect(card).toBeVisible();
+  for (const dark of [true, false]) { await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark); expect(await card.evaluate((el) => getComputedStyle(el).backgroundImage), dark ? 'dark' : 'light').toMatch(/radial-gradient.*gradient/); }
 });
 
 test('the cursor takes the shape of what is under it, and a click still lands exactly there', async ({ page }) => {

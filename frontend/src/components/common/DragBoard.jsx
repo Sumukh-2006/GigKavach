@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import './board.css';
+import { handover } from './handover';
 
 const wrap = (v, size) => ((v % size) + size) % size;
 
@@ -41,13 +42,13 @@ export function DragBoard({ items, id, columns, step, label, drift = false, upLe
     };
     const up = () => { s.held = null; delete box.dataset.held; if (still) { s.vx = 0; s.vy = 0; } wake(); };
     // A trackpad swipe moves the board. The one who has the start of a swipe keeps all of it, so a scroll that began on the page isn't caught by a board on its way.
-    let mine = false; let fresh = true; let last = 0; let gone = 0;
+    let mine = false; let fresh = true; let last = 0; let gone = 0; const hand = handover();
     const start = (e) => { fresh = e.timeStamp - last > 150; last = e.timeStamp; if (!box.contains(e.target)) mine = false; };
     const wheel = (e) => {
       if (e.ctrlKey) return; // a pinch
       const unit = e.deltaMode ? 16 : 1; const dx = e.deltaX * unit; let dy = e.deltaY * unit;
       if (fresh) { const page = document.documentElement; const end = window.scrollY + window.innerHeight >= page.scrollHeight - 2; mine = !upLeaves || Math.abs(dx) > Math.abs(dy) || (dy > 0 ? end : gone > 0); }
-      if (!mine) return; e.preventDefault(); if (upLeaves) { dy = Math.max(dy, -gone); gone += dy; } // back where it began, the next swipe up leaves
+      if (!mine) { hand.pass(e); return; } hand.use(e); if (upLeaves) { dy = Math.max(dy, -gone); gone += dy; } // back where it began, the next swipe up leaves
       s.x -= dx; s.y -= dy; if (!drift) { s.vx = 0; s.vy = 0; } place();
     };
     const click = (e) => { if (s.moved > 6 && e.detail) { e.preventDefault(); e.stopPropagation(); } };
