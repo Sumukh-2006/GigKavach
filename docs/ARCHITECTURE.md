@@ -1,0 +1,82 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] --> C[Caddy: website and load balancer]
+  C --> A1[API 1] & A2[API 2]
+  A1 & A2 --> M[(MySQL main)]
+  A1 & A2 --> R[(Redis)]
+  A1 & A2 -. if main is down .-> S[(MySQL standby)]
+  M == GTID replication ==> S
+  SCH[Scheduler, plus a spare] --> M
+  M -- outbox --> R -- streams --> W[Worker 1 and 2]
+  W --> M
+  W --> G[Payment gateway: mock or Razorpay test]
+  W --> CH[Chat: simulator, Telegram or text message]
+  W --> X[Open-Meteo, NDMA, The Hindu]
+```
+
+The backend is one codebase that runs as three kinds of process, so a slow weather site can't freeze the website. MySQL is the only record of truth. Redis holds copies and queues that can be rebuilt from MySQL.
+
+## From storm to payout
+
+1. **Detect.** The scheduler queues a check of every area each five minutes. A worker fetches the signals and scores the area from 0 to 100. At 65 or more an event opens. It closes after two low checks in a row, and counts as ending at the first.
+2. **Claim.** Each worker in that area, on shift, with cover, gets one claim. MySQL refuses a second one through a unique key.
+3. **Assess.** When the event ends, or the day does, the lost working time is worked out and the fraud check runs.
+4. **Pay.** The payout and its job are saved in one transaction. A worker process sends it with a fixed key, so a repeat can't pay twice.
+5. **Tell.** The message is a separate job, so a failed message never affects a payment.
+
+## Rules
+
+- `loss = usual daily earnings × lost time ÷ shift length × model multiplier`
+- `claim = the smaller of loss and plan % × usual daily earnings`
+- A worker can't receive more than one day's usual earnings in a day.
+- Usual earnings are the median of the last four weeks without festival weeks. New workers start on the city average.
+- New cover starts after 24 hours. Late renewal has 12 hours' grace. A worker can't have two disruption claims within four hours.
+- If all weather data is missing for over 30 minutes, an outage event pays half, with no multiplier.
+- Events known in advance (matches, announced strikes) aren't covered. Weather always is.
+- A claim in review gets half at once. An admin has 48 hours to decide; after that the rest is paid automatically.
+- A failed UPI payment is tried three times, 40 minutes apart, then held 48 hours for a corrected UPI ID.
+
+**A known limit of the score:** with the city weights the team chose, extreme rain alone reaches only 30 to 40 points. A storm needs other signals too, or an official NDMA alert rated Extreme, which sets the score to 95.
+
+## When something fails
+
+| What fails | What happens |
+|---|---|
+| Weather or air quality source | Second source if a key is set, then the last good reading for 30 minutes (marked old), then "missing". Never a made-up value |
+| Our own internet | Seen as our problem, not a weather outage, so it pays nobody |
+| Redis | Reads, logins and jobs use MySQL; live updates become a 15-second refresh |
+| Main MySQL | Pages read the standby and say so; changes get a clear 503; nothing is paid |
+| A worker process | Its unfinished jobs are taken over by another |
+| A job, five times | It moves to the failed list in Settings, where an admin can retry it |
+| Payment gateway doesn't answer | The payment is looked up by its key before anything is sent again |
+| A model file | Fixed rules are used instead |
+| An API process | Caddy sends requests to the other one |
+| The scheduler in charge | The spare takes the lock and continues |
+| A chat message | A text message is sent instead (simulated) |
+| The whole server | The website shows a recorded run |
+
+## Security
+
+- Admin passwords use bcrypt. Access tokens last 15 minutes, and logging out ends the session at once.
+- Workers log in with a six-digit code: two minutes, five tries, used once. Only a hash is saved.
+- Workers can read only their own records. Lists and the visitor account see masked phone numbers and UPI IDs.
+- ID numbers are masked before anything is saved.
+- All SQL values are bound parameters. Payment webhooks must be signed, and a repeat is ignored.
+- Secrets exist only in `.env`, which Git ignores. Database and Redis ports open only on this computer.
+
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `backend/api/` | Web routes and access checks |
+| `backend/services/` | The business rules: scoring, events, claims, fraud, payouts, chat |
+| `backend/db/` | Tables, migrations, demo data, transactions |
+| `backend/queueing/` | Outbox, Redis Streams, scheduler lock |
+| `backend/channels/`, `backend/payments/` | Swappable chat and payment connections |
+| `backend/ml/` | One feature builder shared by training and live use, the models and their scores |
+| `frontend/src/` | The website |
+| `scripts/` | Setup, tests, backup, restore and hosting |
+
+A backup is saved to `backups/` every hour and the newest 24 are kept. Restore one with `scripts/restore.sh`.

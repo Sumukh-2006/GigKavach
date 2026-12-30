@@ -129,3 +129,21 @@ test('pages fit a phone screen', async ({ browser }) => {
     if (['dashboard', 'simulator'].includes(path)) await shot(page, `phone-${path}`, false);
   }
 });
+
+test('with the server off, the recorded storm still plays', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  await page.goto('/login');
+  await expect(page.getByText('The live server is switched off')).toBeVisible();
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await expect(page.getByText('Recorded run from')).toBeVisible();
+  await page.getByRole('link', { name: 'Demo console' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('Finished')).toBeVisible();
+  await expect(page.getByLabel('done')).toHaveCount(6);
+  for (const name of ['Payouts', 'Workers', 'Heatmap', 'Analytics', 'Claims & fraud', 'Settings', 'Chat simulator']) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  }
+});

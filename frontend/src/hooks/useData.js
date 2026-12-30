@@ -27,7 +27,7 @@ export function useData(path, { on = [], client = staff, every } = {}) {
   useEffect(() => { reload(); return () => { latest.current += 1; }; }, [reload]);
 
   useEffect(() => {
-    if (!path || status === 'recorded') return undefined;
+    if (!path || (status === 'recorded' && !every)) return undefined;
     const timer = setInterval(() => { if (!document.hidden) reload(); }, every ?? (status === 'live' && kinds ? 60000 : 15000));
     return () => clearInterval(timer);
   }, [path, status, reload, every, kinds]);

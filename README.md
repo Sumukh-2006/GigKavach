@@ -10,12 +10,14 @@
 <img src="https://img.shields.io/badge/React_19-0b7ea4?style=flat-square&logo=react&logoColor=white" alt="React 19">
 <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
 <img src="https://img.shields.io/badge/XGBoost-ff6b35?style=flat-square" alt="XGBoost">
-<img src="https://img.shields.io/badge/WhatsApp_bot-128C7E?style=flat-square&logo=whatsapp&logoColor=white" alt="WhatsApp bot">
+<img src="https://img.shields.io/badge/MySQL_8.4-00618a?style=flat-square&logo=mysql&logoColor=white" alt="MySQL 8.4">
+<img src="https://img.shields.io/badge/Redis_8-c6302b?style=flat-square&logo=redis&logoColor=white" alt="Redis 8">
+<img src="https://img.shields.io/badge/Docker-1d63ed?style=flat-square&logo=docker&logoColor=white" alt="Docker">
 <img src="https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white" alt="Leaflet">
 
 </div>
 
-## Watch it in under a minute
+## Watch the first version in under a minute
 
 https://github.com/user-attachments/assets/10e169a8-54ff-413e-a64b-da05dfd79e44
 
@@ -35,40 +37,68 @@ When heavy rain, extreme heat or gridlock hits, delivery workers lose income and
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screen-1.png" alt="Map of affected areas"><br><b>Live map</b> of affected areas</td>
-    <td width="50%"><img src="docs/assets/screen-2.png" alt="Fraud operations screen"><br><b>Fraud checks</b> with reasons</td>
+    <td width="50%"><img src="docs/assets/screen-1.png" alt="Map of covered areas with scores"><br><b>Live map</b> scored every five minutes from real weather, air quality and news</td>
+    <td width="50%"><img src="docs/assets/screen-2.png" alt="Claims waiting for review"><br><b>Fraud checks</b> with plain reasons</td>
   </tr>
   <tr>
-    <td><img src="docs/assets/screen-3.png" alt="Analytics screen"><br><b>Analytics</b> on premiums and payouts</td>
-    <td><img src="docs/assets/screen-4.png" alt="Payouts screen"><br><b>Payouts</b> from trigger to transfer</td>
+    <td><img src="docs/assets/screen-3.png" alt="Demo console after a storm"><br><b>Demo console</b>: start a storm and watch it pay</td>
+    <td><img src="docs/assets/screen-4.png" alt="Chat simulator showing a payout message"><br><b>Chat simulator</b> in five languages, in place of WhatsApp</td>
   </tr>
 </table>
 
-<sub>Shown with the app's built-in sample data.</sub>
+<sub>Workers and payments shown are made-up demo data.</sub>
+
+## Run it
+
+You need [Docker](https://www.docker.com/products/docker-desktop/) and about 4 GB of free memory.
+
+```bash
+git clone https://github.com/Sumukh-2006/GigKavach.git
+cd GigKavach
+sh scripts/setup.sh        # Windows: powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+```
+
+Open [localhost:8080](http://localhost:8080) and log in as `admin@gigkavach.local`. The script makes a random password and saves it as `ADMIN_PASSWORD` in `.env`.
+
+**Try this first:** Chat simulator → New worker → Sign up in one click → Skip the wait. Then Demo console → Start. In about ten seconds the worker is paid, and the same amount shows in the chat and on the dashboard.
 
 ## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flow-dark.svg">
-  <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then WhatsApp and UPI">
+  <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then chat and UPI">
 </picture>
 
-If a live feed fails, the score engine falls back to backup data, news signals and the last known reading.
+It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it.
 
-## Run it locally
+| Measured on a MacBook, 30 Dec 2026 | Result | Target |
+|---|---|---|
+| Area scores from cache, 95th percentile | 8 ms | 50 ms |
+| Dashboard with 20 users, 95th percentile | 46 ms | 300 ms |
+| Chat reply delivered, 95th percentile | 218 ms | 1,000 ms |
+| Payouts a minute, mock gateway, 1 / 2 / 4 workers | 13,143 / 22,425 / 30,252 | 500 |
+
+**What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
+
+## Read more
+
+- [Architecture](docs/ARCHITECTURE.md): the parts, the payout rules and what happens when each part fails
+- [Viva notes](docs/VIVA.md): each DBMS and distributed systems idea, where it is in the code, and how to show it
+- [API reference](docs/API.md) · [Hosting it](docs/HOSTING.md) · [Test results](docs/test-results/)
+
+### Tests
 
 ```bash
-git clone https://github.com/Sumukh-2006/GigKavach.git
-cd GigKavach
-cp .env.example .env     # then replace every "change-me"
-docker compose up -d --wait   # starts MySQL and Redis
+scripts/test-backend.sh                  # 198 tests on real MySQL and Redis
+cd frontend && npm ci && npm test        # website tests
+npm run e2e                              # full journeys in Chrome; the project must be running
+python3 scripts/failure-test.py          # breaks things on purpose
+scripts/load-test.sh                     # measures speed, then resets the demo data
 ```
-
-Version 2 is being rebuilt, so only the databases start this way for now. The backend and website will join them as they are finished. For step-by-step setup and endpoints, see the [technical guide](docs/GUIDE.md) and [API reference](docs/API_REFERENCE.md).
 
 ## Who built it
 
-A hackathon project by **Team Quadcore**.
+Started as a hackathon project by **Team Quadcore**.
 
 | | |
 |---|---|

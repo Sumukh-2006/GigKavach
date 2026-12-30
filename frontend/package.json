@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "record": "node scripts/record-demo.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
