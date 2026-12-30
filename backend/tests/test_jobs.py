@@ -167,3 +167,47 @@ async def test_a_job_for_an_unknown_queue_is_set_aside_and_the_rest_still_run(re
     rows = {r["topic"]: r for r in await db.fetch("SELECT topic, status, last_error FROM outbox")}
     assert rows["messages"]["status"] == "queued"
     assert rows["gone"]["status"] == "dead" and "gone" in rows["gone"]["last_error"]
+
+
+async def test_nothing_changed_while_redis_was_off_comes_back_when_it_returns(redis, monkeypatch):
+    """Redis keeps its data on disk, so after an outage it can hold a login that was ended or a chat step that is long past."""
+    from redis.asyncio import Redis
+
+    from services import auth
+    from services.chat import state
+    login = await auth._open_session("someone", "worker", "S")
+    assert (await auth.verify(login["access_token"]))["id"] == "someone"
+    await state.save("+919800000001", {"flow": "signup", "step": "upi"})
+    await state.save("+919800000002", {"flow": "renew", "step": "pay"})
+    working = cache.client()
+    monkeypatch.setattr(cache, "_client", Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.2))
+    await auth.logout(login["refresh_token"])
+    await state.save("+919800000001", {"flow": "signup", "step": "plan"})
+    await state.clear("+919800000002")
+    monkeypatch.setattr(cache, "_client", working)
+    cache.reset_breaker()
+    assert (await state.load("+919800000001"))["step"] == "plan"
+    assert await state.load("+919800000002") is None
+    with pytest.raises(auth.AuthError):
+        await auth.verify(login["access_token"])
+    with pytest.raises(auth.AuthError):
+        await auth.refresh(login["refresh_token"])
+
+
+async def test_after_a_redis_outage_only_the_newest_login_code_works(redis, monkeypatch):
+    from redis.asyncio import Redis
+
+    from services import auth
+    await db.write("INSERT INTO workers (id, phone, name, platform, shift, language, upi_id, id_masked, status, created_at) VALUES "
+                   "('w1', '+919800000003', 'W', 'zomato', 'day', 'en', 'w@upi', 'X', 'active', :n)", n=clock.utcnow())
+    codes = iter((111111, 222222))
+    monkeypatch.setattr(auth.secrets, "randbelow", lambda _: next(codes))
+    await auth.send_code("+919800000003")
+    working = cache.client()
+    monkeypatch.setattr(cache, "_client", Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.2))
+    await auth.send_code("+919800000003")
+    monkeypatch.setattr(cache, "_client", working)
+    cache.reset_breaker()
+    with pytest.raises(auth.AuthError):
+        await auth.worker_login("+919800000003", "111111")
+    assert (await auth.worker_login("+919800000003", "222222"))["role"] == "worker"

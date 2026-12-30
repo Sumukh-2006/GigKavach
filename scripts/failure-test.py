@@ -5,6 +5,7 @@ Run it while the stack is up, on demo data only: python3 scripts/failure-test.py
 It stops and restarts only GigKavach's own containers.
 """
 import json
+import os
 import subprocess
 import time
 import urllib.error
@@ -13,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = dict(line.split("=", 1) for line in (ROOT / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-BASE = f"http://localhost:{ENV.get('WEB_PORT') or 8080}/api/v1"
+BASE = f"http://localhost:{os.environ.get('WEB_PORT') or ENV.get('WEB_PORT') or 8080}/api/v1"
 results = []
 
 

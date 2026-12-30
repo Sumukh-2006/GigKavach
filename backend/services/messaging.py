@@ -1,5 +1,7 @@
 """Saves outgoing messages and delivers them. A failed message never affects a payment."""
+import asyncio
 import logging
+import time
 from datetime import timedelta
 
 import cache
@@ -12,6 +14,7 @@ from services.texts import render
 from utils import clock
 
 log = logging.getLogger("gigkavach.messages")
+IN_ORDER_SECONDS = 8  # how long a message waits for an earlier one to the same phone; a job is locked for 60
 
 
 async def queue(c, worker_id: str, kind: str, key: str | None = None, buttons: list | None = None, **values) -> None:
@@ -34,6 +37,7 @@ async def deliver(payload: dict) -> None:
     m = await db.one("SELECT * FROM messages WHERE id = :i", i=payload["message_id"])
     if not m or m["status"] != "queued":
         return
+    await _after_earlier(m)
     try:
         status = await (await channel_for(m["phone"])).send(m)
         await db.write("UPDATE messages SET status = :s WHERE id = :i", s=status, i=m["id"])
@@ -43,6 +47,15 @@ async def deliver(payload: dict) -> None:
         if not await _later("messages.deliver", payload, e):
             await _fall_back_to_sms(m, str(e))
     await cache.publish("chat", phone=m["phone"])
+
+
+async def _after_earlier(m: dict) -> None:
+    """Two workers may each hold an answer for the same person. The one asked for first goes first."""
+    end = time.monotonic() + IN_ORDER_SECONDS
+    while time.monotonic() < end and await db.scalar(
+            "SELECT COUNT(*) FROM messages WHERE phone = :p AND id < :i AND direction = 'out' AND status = 'queued' AND created_at > :t",
+            p=m["phone"], i=m["id"], t=m["created_at"] - timedelta(minutes=1)):
+        await asyncio.sleep(0.1)
 
 
 async def track(c, claim_id: str) -> None:

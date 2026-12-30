@@ -60,12 +60,13 @@ test.describe('claims and fraud', () => {
     await open(page, '/fraud'); await page.getByRole('group', { name: 'Claims as' }).getByRole('button', { name: 'Table' }).click(); const [id] = waiting()[0]; await page.getByRole('row').locator(`[data-id="${id}"]`).getByRole('button', { name: 'Pay the rest' }).click(); await toast(page, 'Approved'); expect(one(`SELECT status FROM claims WHERE id='${id}'`)).toBe('approved');
   });
   test('deciding the last claim on the last page goes back a page instead of saying nothing is left', async ({ page }) => {
+    const extra = waiting().slice(20).map((r) => `'${r[0]}'`).join() || "''"; sql(`UPDATE claims SET status='approved' WHERE id IN (${extra})`); // exactly 21 have to wait, however many storms came before
     const [ok] = sql("SELECT id FROM claims WHERE status='review' LIMIT 1"); const need = 21 - waiting().length; const made = sql(`SELECT id FROM claims WHERE status='approved' ORDER BY created_at LIMIT ${Math.max(0, need)}`).map((r) => `'${r[0]}'`).join() || "''"; expect(ok).toBeTruthy();
     sql(`UPDATE claims SET status='review',review_due_at=UTC_TIMESTAMP()+INTERVAL 1 DAY WHERE id IN (${made})`); const last = waiting();
     try {
       await open(page, '/fraud'); await page.getByRole('button', { name: 'Next' }).click(); await expect(page.getByText('2 of 2')).toBeVisible(); expect(last).toHaveLength(21); await page.locator(`[data-id="${last[20][0]}"]`).getByRole('button', { name: 'Reject' }).click(); await toast(page, 'Rejected');
       await expect(page.locator(`[data-id="${last[0][0]}"]`)).toBeVisible(); await expect(page.getByText('Nothing is waiting for review')).toHaveCount(0);
-    } finally { sql(`UPDATE claims SET status='approved',review_due_at=NULL WHERE status='review' AND id IN (${made})`); }
+    } finally { sql(`UPDATE claims SET status='approved',review_due_at=NULL WHERE status='review' AND id IN (${made}); UPDATE claims SET status='review' WHERE id IN (${extra})`); }
   });
   test('an appeal sent from the chat can be paid or rejected', async ({ page }) => {
     const [first, second] = sql("SELECT w.phone,c.id,w.name FROM claims c JOIN workers w ON w.id=c.worker_id LEFT JOIN appeals a ON a.claim_id=c.id WHERE c.status='blocked' AND a.id IS NULL AND c.assessed_at>UTC_TIMESTAMP()-INTERVAL 40 HOUR GROUP BY 1,2,3 LIMIT 2");

@@ -61,17 +61,21 @@ class Client {
       response = await send(path, method, body, this.headers());
     }
     // 401 means the request was refused before anything happened, so sending it again is safe.
-    if (response.status === 401 && this.session()?.refresh_token && await this.refresh()) response = await send(path, method, body, this.headers());
+    if (response.status === 401 && this.session()?.refresh_token) {
+      const renewed = await this.refresh();
+      if (renewed === null) throw new ApiError("The server can't check your login right now. Please try again soon.", 503);
+      if (renewed) response = await send(path, method, body, this.headers());
+    }
     if (response.status === 401 && this.session()) this.endSession();
     return unpack(response);
   }
 
-  /** Several requests can fail together; they all wait for the same refresh. */
+  /** Several requests can fail together; they all wait for the same refresh. False means the login is over, null that nobody could tell. */
   refresh() {
     this.refreshing ||= (async () => {
       const s = this.session();
       const response = await send('/auth/refresh', 'POST', { refresh_token: s.refresh_token }).catch(() => null);
-      if (!response?.ok) return false;
+      if (!response?.ok) return response?.status === 401 ? false : null;
       this.saveSession({ ...s, ...(await response.json()) });
       return true;
     })().finally(() => { this.refreshing = null; });

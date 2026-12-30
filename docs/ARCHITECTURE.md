@@ -46,7 +46,8 @@ The backend is one codebase that runs as three kinds of process, so a slow weath
 |---|---|
 | Weather or air quality source | Second source if a key is set, then the last good reading for 30 minutes (marked old), then "missing". Never a made-up value |
 | Our own internet | Seen as our problem, not a weather outage, so it pays nobody |
-| Redis | Reads, logins and jobs use MySQL; live updates become a 15-second refresh |
+| Redis, off or full | Reads and jobs use MySQL; live updates become a 15-second refresh. Logins, login codes and chat steps are never kept in Redis, so nothing old can come back with it |
+| A Telegram message the bot can't handle | It is logged and left behind; everyone else is answered |
 | Main MySQL | Pages read the standby and say so; changes get a clear 503; nothing is paid |
 | A worker process | Its unfinished jobs are taken over by another |
 | A job, five times | It moves to the failed list in Settings, where an admin can retry it |

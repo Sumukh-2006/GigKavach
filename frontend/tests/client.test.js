@@ -21,6 +21,15 @@ test('a login that cannot be refreshed is ended', async () => {
   expect(staff.session()).toBeNull();
 });
 
+test('a login that cannot be checked right now is kept, because an outage must not log people out', async () => {
+  signIn(); let down = true;
+  server.use(http.get(API + '/thing', ({ request }) => (request.headers.get('authorization') === 'Bearer new' ? HttpResponse.json({ ok: 1 }) : HttpResponse.json({ detail: 'x' }, { status: 401 }))),
+    http.post(API + '/auth/refresh', () => (down ? HttpResponse.json({ detail: 'The main database is unavailable' }, { status: 503 }) : HttpResponse.json({ access_token: 'new', role: 'admin' }))));
+  await expect(staff.get('/thing')).rejects.toThrow(/try again/i);
+  expect(staff.session()?.refresh_token).toBe('r1'); down = false;
+  expect(await staff.get('/thing')).toEqual({ ok: 1 });
+});
+
 test('reading is tried again after a network failure, but a change never is', async () => {
   signIn();
   let reads = 0, writes = 0;

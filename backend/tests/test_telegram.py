@@ -1,4 +1,5 @@
 """The Telegram bot, against a stand-in for Telegram's servers."""
+import asyncio
 import gzip
 import io
 import json
@@ -11,6 +12,7 @@ from PIL import Image
 
 import db
 from channels import telegram
+from channels.telegram import TelegramChannel
 from config.settings import get_settings
 from db import seed
 from queueing import jobs
@@ -280,7 +282,6 @@ async def test_too_many_messages_waits_and_tries_again(tg, monkeypatch):
 
 
 async def test_a_batch_answers_different_people_at_the_same_time(monkeypatch):
-    import asyncio
     running, most = 0, 0
     order = []
 
@@ -310,6 +311,56 @@ async def _one_message(tg, retry_after):
     m = await db.one("SELECT id FROM messages WHERE dedupe_key = 'busy'")
     await messaging.deliver({"message_id": m["id"]})
     return m["id"]
+
+
+async def test_two_quick_commands_are_answered_in_order_even_by_two_workers(tg, monkeypatch):
+    await join(tg)
+    for n, text in enumerate(("/cover", "/week"), 700):
+        await telegram.handle({"update_id": n, "message": {"message_id": n, "chat": {"id": CHAT, "type": "private"}, "from": {"id": CHAT}, "text": text}})
+    first, second = [r["id"] for r in await db.fetch("SELECT id FROM messages WHERE status = 'queued' ORDER BY id")]
+    slow = TelegramChannel.send
+
+    async def send(self, m):
+        if m["id"] == first:
+            await asyncio.sleep(0.4)  # the first worker is busy for a moment
+        return await slow(self, m)
+    monkeypatch.setattr(TelegramChannel, "send", send)
+    await asyncio.gather(messaging.deliver({"message_id": second}), messaging.deliver({"message_id": first}))
+    assert "HISTORY" in [b.get("callback_data") for b in tg.buttons()]  # the newest message answers the newest command
+    assert await db.scalar("SELECT COUNT(*) FROM messages WHERE status = 'queued'") == 0
+
+
+async def test_a_message_that_is_stuck_does_not_hold_up_the_next_one_for_long(tg, monkeypatch):
+    await join(tg)
+    await db.write("INSERT INTO messages (phone, direction, channel, kind, body, status, created_at) VALUES (:p, 'out', 'telegram', 'help', 'x', 'queued', :n)", p=PHONE, n=clock.utcnow())
+    monkeypatch.setattr(messaging, "IN_ORDER_SECONDS", 0.3)
+    await tg.say("/week")
+    assert "HISTORY" in [b.get("callback_data") for b in tg.buttons()]
+
+
+async def test_a_message_the_bot_cannot_handle_is_left_behind_and_everyone_else_is_answered(tg, monkeypatch):
+    """Telegram repeats a batch until it is accepted, so one bad message must never stop the batch."""
+    await join(tg)
+    person = lambda chat, **what: {"message_id": 1, "chat": {"id": chat, "type": "private"}, "from": {"id": chat}, **what}
+    batch = [{"update_id": 900, "message": person(5, contact={"user_id": 5, "phone_number": "9" * 40})}, {"update_id": 901, "callback_query": None}, {"update_id": 902, "message": person(CHAT, text="/week")}]
+    handle = tg.handle
+
+    def with_updates(request):
+        return httpx.Response(200, json={"ok": True, "result": batch}) if request.url.path.endswith("getUpdates") else handle(request)
+    monkeypatch.setattr(telegram, "_transport", httpx.MockTransport(with_updates))
+    assert await telegram.poll(900) == 903
+    await jobs.drain()
+    assert await db.scalar("SELECT COUNT(*) FROM messages WHERE phone = :p AND kind = 'week_report'", p=PHONE) == 1
+
+
+async def test_a_batch_repeated_after_a_database_outage_does_not_restart_a_sign_up(tg):
+    contact = {"update_id": 50, "message": {"message_id": 1, "chat": {"id": CHAT, "type": "private"}, "from": {"id": CHAT}, "contact": {"user_id": CHAT, "phone_number": PHONE[1:]}}}
+    await telegram.handle(contact)
+    await jobs.drain()
+    await tg.press("1")
+    await telegram.handle(contact)
+    await jobs.drain()
+    assert "Step 2 of 8" in tg.text()
 
 
 async def test_a_long_wait_goes_back_in_the_queue_and_is_never_slept_through(tg, monkeypatch):
@@ -360,7 +411,6 @@ async def test_a_claim_update_that_fails_never_sends_the_alert_twice(tg, monkeyp
 
 async def test_all_workers_together_stay_under_telegrams_limit(tg):
     """50 messages at once are spread out before Telegram has to complain."""
-    import asyncio
     import time
     from collections import Counter
     at = Counter()

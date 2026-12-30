@@ -8,7 +8,6 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 
-import cache
 import db
 from config.settings import get_settings
 from services import messaging
@@ -39,22 +38,14 @@ async def _open_session(subject: str, role: str, name: str) -> dict:
     sid = _hash(refresh)
     await db.write("INSERT INTO sessions (token_hash, subject_id, subject_role, expires_at) VALUES (:t, :s, :r, :e)",
                    t=sid, s=subject, r=role, e=clock.utcnow() + SESSION)
-    await cache.put(f"session:{sid}", {"sub": subject, "role": role}, int(SESSION.total_seconds()))
     return dict(access_token=_access_token(sid, subject, role), refresh_token=refresh, role=role, name=name)
 
 
 async def _session(sid: str) -> dict | None:
-    """Redis first; MySQL has the lasting copy."""
-    held = await cache.get(f"session:{sid}")
-    if held:
-        return held
+    """Always asks MySQL. Redis could still hold a login that was ended while Redis was off."""
     row = await db.one("SELECT subject_id, subject_role, expires_at FROM sessions WHERE token_hash = :t AND revoked_at IS NULL AND expires_at > :n",
                        t=sid, n=clock.utcnow())
-    if not row:
-        return None
-    held = {"sub": row["subject_id"], "role": row["subject_role"]}
-    await cache.put(f"session:{sid}", held, max(1, int((row["expires_at"] - clock.utcnow()).total_seconds())))
-    return held
+    return row and {"sub": row["subject_id"], "role": row["subject_role"]}
 
 
 async def admin_login(email: str, password: str) -> dict:
@@ -76,9 +67,7 @@ async def refresh(token: str) -> dict:
 
 
 async def logout(token: str) -> None:
-    sid = _hash(token)
-    await db.write("UPDATE sessions SET revoked_at = :n WHERE token_hash = :t", n=clock.utcnow(), t=sid)
-    await cache.drop(f"session:{sid}")
+    await db.write("UPDATE sessions SET revoked_at = :n WHERE token_hash = :t", n=clock.utcnow(), t=_hash(token))
 
 
 async def verify(access_token: str) -> dict:
@@ -98,7 +87,6 @@ async def send_code(phone: str) -> None:
     if not w:
         return
     code = f"{secrets.randbelow(1_000_000):06d}"
-    await cache.put(f"otp:{phone}", _hash(phone + code), CODE_SECONDS)
     async with db.tx() as c:
         await db.run(c, "INSERT INTO login_codes (phone, code_hash, expires_at) VALUES (:p, :h, :e) "
                         "ON DUPLICATE KEY UPDATE code_hash = :h, tries = 0, expires_at = :e",
@@ -110,12 +98,9 @@ async def send_code(phone: str) -> None:
 async def worker_login(phone: str, code: str) -> dict:
     async with db.tx() as c:
         row = await db.row(c, "SELECT * FROM login_codes WHERE phone = :p AND expires_at > :n FOR UPDATE", p=phone, n=clock.utcnow())
-        # Redis removes the code by itself after two minutes; MySQL's copy is used if Redis is down.
-        stored = row and (await cache.get(f"otp:{phone}") or row["code_hash"])
-        ok = bool(row) and hmac.compare_digest(stored, _hash(phone + code))
+        ok = bool(row) and hmac.compare_digest(row["code_hash"], _hash(phone + code))
         if ok or (row and row["tries"] + 1 >= CODE_TRIES):
             await db.run(c, "DELETE FROM login_codes WHERE phone = :p", p=phone)
-            await cache.drop(f"otp:{phone}")
         elif row:
             await db.run(c, "UPDATE login_codes SET tries = tries + 1 WHERE phone = :p", p=phone)
     if not ok:

@@ -217,7 +217,7 @@ async def _wave(chat: int) -> None:
         _sticker_id = sent.get("sticker", {}).get("file_id")
 
 
-async def _link(chat: int, contact: dict) -> None:
+async def _link(chat: int, contact: dict, message_key: str) -> None:
     from services.chat import router
     phone = "+" + contact["phone_number"].lstrip("+")
     async with db.tx() as c:
@@ -227,7 +227,7 @@ async def _link(chat: int, contact: dict) -> None:
     known = await db.scalar("SELECT COUNT(*) FROM workers WHERE phone = :p", p=phone)
     if known:
         await _wave(chat)
-    await router.receive(phone, "HELP" if known else "JOIN", channel="telegram")
+    await router.receive(phone, "HELP" if known else "JOIN", channel="telegram", message_key=message_key)
 
 
 async def _location(phone: str, where: dict) -> None:
@@ -249,7 +249,7 @@ async def handle(update: dict) -> None:
     if pressed:
         await _try("answerCallbackQuery", callback_query_id=pressed["id"])
     elif (contact := message.get("contact")) and contact.get("user_id") == message["from"]["id"]:
-        await _link(chat, contact)  # only the sender's own number, not someone else's contact card
+        await _link(chat, contact, f"tg:{update['update_id']}")  # only the sender's own number, not someone else's contact card
         return
     link = await db.one("SELECT l.phone, l.panel_id, w.id AS worker_id FROM telegram_links l LEFT JOIN workers w ON w.phone = l.phone WHERE l.chat_id = :c", c=chat)
     if link is None:
@@ -295,7 +295,7 @@ async def poll(offset: int) -> int:
     updates = await call("getUpdates", wait=40, timeout=30, offset=offset, limit=50, allowed_updates=["message", "edited_message", "callback_query"])
     chats: dict[int, list[dict]] = {}
     for u in updates:
-        m = u.get("callback_query", {}).get("message") or u.get("message") or u.get("edited_message") or {}
+        m = (u.get("callback_query") or {}).get("message") or u.get("message") or u.get("edited_message") or {}
         chats.setdefault(m.get("chat", {}).get("id", 0), []).append(u)
     # People are answered side by side, but one person's messages stay in order.
     await asyncio.gather(*(_in_order(theirs) for theirs in chats.values()))
@@ -306,7 +306,9 @@ async def _in_order(updates: list[dict]) -> None:
     for update in updates:
         try:
             await handle(update)
-        except (ChannelError, Busy, KeyError):
+        except db.DatabaseDown:
+            raise  # the whole batch is fetched again when the database is back; what was already answered is skipped
+        except Exception:  # Telegram repeats a batch until it is accepted, so one bad message would stop the bot for everyone
             log.exception("could not handle a Telegram message")
 
 

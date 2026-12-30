@@ -44,7 +44,7 @@ To open MySQL: `docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql
 
 **Why doesn't doubling the workers double the speed?** They share one MySQL, and each payout writes to disk several times. That shared part becomes the limit (Amdahl's law).
 
-**Why is Redis not the source of truth?** It saves to disk once a second, so a crash can lose the last second. Every job is also in MySQL's outbox and is put back if it goes missing.
+**Why is Redis not the source of truth?** It saves to disk once a second, so a crash can lose the last second. The opposite also happened in testing: a login ended while Redis was off worked again when Redis returned with its old copy. So logins and chat steps are read from MySQL only. Every job is also in MySQL's outbox and is put back if it goes missing.
 
 ## Machine learning
 
