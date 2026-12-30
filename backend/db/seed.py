@@ -23,7 +23,7 @@ FIRST = ("Ravi Meena Arjun Lakshmi Imran Priya Suresh Fatima Kiran Deepa Vijay A
          "Rahul Divya Ajay Pooja Naveen Rekha Salim Asha Prakash").split()
 LAST = "Kumar Reddy Sharma Khan Patil Nair Das Iyer Singh Gowda Shetty Rao Yadav Joshi Pillai".split()
 # Child tables first, so foreign keys are never broken.
-WIPE = ("payout_attempts payouts mock_transfers appeals fraud_flags claims dci_events dci_logs premium_payments policies "
+WIPE = ("demo_runs payout_attempts payouts mock_transfers appeals fraud_flags claims dci_events dci_logs premium_payments policies "
         "work_days telemetry_pings work_sessions share_tokens phone_changes messages login_codes "
         "onboarding_states simulator_phones outbox worker_pincodes workers audit_log activity_log").split()
 

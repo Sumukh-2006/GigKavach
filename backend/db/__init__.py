@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 
 from sqlalchemy import text
@@ -22,6 +23,8 @@ _standby: AsyncEngine | None = None
 # Server gone, refused, or restarting, as opposed to a mistake in a query.
 _DOWN_CODES = {1040, 1053, 1290, 2002, 2003, 2006, 2013}
 _RETRY_CODES = {1205, 1213}
+# Set per request, so a page can say it is showing the standby copy.
+used_standby: ContextVar[list | None] = ContextVar("used_standby", default=None)
 
 
 class DatabaseDown(Exception):
@@ -145,7 +148,10 @@ async def fetch(sql: str, /, **params) -> list[dict]:
         log.warning("main database down, reading from the standby copy")
         try:
             async with standby().connect() as c:
-                return await rows(c, sql, **params)
+                found = await rows(c, sql, **params)
+            if (flag := used_standby.get()) is not None:
+                flag[0] = True
+            return found
         except (DBAPIError, OSError, asyncio.TimeoutError) as e:
             raise DatabaseDown("both databases unavailable") from e
 

@@ -16,6 +16,7 @@ os.environ.update(
 import pytest
 from sqlalchemy import text
 
+import cache
 import db
 from db import migrate
 from utils import clock
@@ -41,5 +42,7 @@ async def clean(database):
             if t not in KEEP:
                 await c.execute(text(f"DELETE FROM `{t}`"))
         await c.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
+    await cache.client().flushdb()
+    cache.reset_breaker()
     yield
     clock.set_fixed(None)

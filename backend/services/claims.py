@@ -41,7 +41,7 @@ WHERE w.status = 'active' AND w.shift IN (:s0, :s1, :s2, :s3)
               AND b.covers_from <= :started AND b.covers_until + INTERVAL :grace HOUR > :started)
   AND NOT EXISTS (SELECT 1 FROM claims o JOIN dci_events oe ON oe.id = o.event_id
                   WHERE o.worker_id = w.id AND o.event_id <> :event AND oe.kind = 'disruption'
-                    AND o.created_at > :now - INTERVAL :lockout HOUR)
+                    AND o.created_at > :now - INTERVAL :lockout HOUR AND o.created_at <= :now)
 ON DUPLICATE KEY UPDATE claims.worker_id = claims.worker_id
 """
 

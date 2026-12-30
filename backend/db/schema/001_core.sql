@@ -41,7 +41,6 @@ CREATE TABLE workers (
   status           ENUM('active','held','suspended') NOT NULL DEFAULT 'active',
   device_id        VARCHAR(64) NULL,
   signup_network   CHAR(64) NULL,
-  telegram_chat_id BIGINT NULL UNIQUE,
   is_sample        BOOLEAN NOT NULL DEFAULT FALSE,
   created_at       DATETIME(3) NOT NULL,
   KEY ix_workers_device (device_id),
