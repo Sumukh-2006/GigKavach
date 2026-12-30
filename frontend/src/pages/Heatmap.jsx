@@ -1,25 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSearchParams } from 'react-router-dom';
 import { ScoreLine } from '../components/common/charts';
-import { Badge, Card, Cell, Drawer, Facts, Loaded, PageTitle, Simulated, Table } from '../components/common/ui';
+import { RiskLens } from '../components/common/RiskLens';
+import { Badge, Card, Cell, Drawer, Facts, Loaded, PageTitle, Simulated, Table, ViewSwitch } from '../components/common/ui';
 import { useData } from '../hooks/useData';
+import { useView } from '../hooks/useView';
 import { at, CAUSES, number, severity } from '../utils/format';
 
 const SIGNALS = { weather: 'Rain', aqi: 'Air quality', heat: 'Heat', social: 'Civil disruption', platform: 'Delivery platform' };
 
 function ZoneMap({ zones, onPick }) {
-  const box = useRef(null);
-  const map = useRef(null);
+  const [map, setMap] = useState(null);
+  const [mode, setMode] = useView('heatmap', 'lens');
   const layer = useRef(null);
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; });
-  useEffect(() => {
-    map.current = L.map(box.current, { scrollWheelZoom: false, zoomSnap: 0.2 }).setView([20.8, 78.5], 4.6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }).addTo(map.current);
-    layer.current = L.layerGroup().addTo(map.current);
-    return () => map.current.remove();
+  const box = useCallback((el) => {
+    const made = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.2 }); made.setView([20.8, 78.5], 4.6);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 18 }).addTo(made);
+    layer.current = L.layerGroup().addTo(made);
+    setMap(made);
+    return () => made.remove();
   }, []);
   useEffect(() => {
     layer.current.clearLayers();
@@ -32,8 +35,9 @@ function ZoneMap({ zones, onPick }) {
   const cities = [...new Map(zones.map((z) => [z.city, z])).values()];
   return (
     <>
-      <div className="flex flex-wrap gap-2 mb-3">{[['All India', [20.8, 78.5], 4.6], ...cities.map((z) => [z.city, [z.lat, z.lng], 11])].map(([name, at_, zoom]) => <button key={name} type="button" className="filter-chip inactive !py-1" onClick={() => map.current.setView(at_, zoom)}>{name}</button>)}</div>
-      <div ref={box} className="h-[420px] rounded-xl z-0" aria-label="Map of covered areas" />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3"><div className="flex flex-wrap gap-2">{[['All India', [20.8, 78.5], 4.6], ...cities.map((z) => [z.city, [z.lat, z.lng], 11])].map(([name, at_, zoom]) => <button key={name} type="button" className="filter-chip inactive !py-1" onClick={() => map.setView(at_, zoom)}>{name}</button>)}</div>
+        <ViewSwitch label="Risk on the map" value={mode} onChange={setMode} options={[['lens', 'Lens'], ['all', 'Whole map'], ['off', 'Map only']]} /></div>
+      <div className="relative"><div ref={box} className="h-[480px] rounded-xl z-0" aria-label="Map of covered areas" />{map && <RiskLens map={map} zones={zones} mode={mode} />}</div>
     </>
   );
 }
@@ -58,16 +62,18 @@ function ZoneDetail({ pincode, onClose }) {
 
 export default function Heatmap() {
   const zones = useData('/zones', { on: ['dci'] });
+  const settings = useData('/settings');
+  const top = zones.data?.filter((z) => z.score != null).sort((a, b) => b.score - a.score)[0];
   const [params, setParams] = useSearchParams();
   const pick = (pincode) => setParams({ area: pincode });
   return (
     <>
-      <PageTitle title="Heatmap" text="Each area is scored from 0 to 100 every five minutes. Cover starts paying at the trigger score." />
+      <PageTitle title="Heatmap" text="Each area is scored from 0 to 100 every five minutes. Cover starts paying at the trigger score. Move the lens to see the risk under the map." figure={top && { shape: 'ring', value: top.score, fill: top.score, mark: settings.data?.trigger_score ?? 65, label: `Highest score now, ${top.area}` }} />
       <Loaded from={zones} empty="No areas set up">{(list) => (
         <>
           <Card><ZoneMap zones={list} onPick={pick} /><div className="flex flex-wrap gap-4 mt-3 text-xs">{[20, 50, 70, 90].map((s) => <span key={s} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: severity(s)[1] }} />{severity(s)[0]}</span>)}<span>A bigger circle means more workers.</span></div></Card>
           <Card title="All areas"><Table head={['Area', 'City', 'Score', 'Workers', 'Checked', '']}>{list.map((z) => (
-            <tr key={z.pincode}><Cell><button type="button" onClick={() => pick(z.pincode)} className="text-gigkavach-orange hover:underline">{z.area}</button> <span className="text-xs text-gray-500 dark:text-gray-400">{z.pincode}</span></Cell><Cell>{z.city}</Cell><Cell><Badge kind={severity(z.score)[2]}>{z.score ?? '–'} {severity(z.score)[0]}</Badge></Cell><Cell>{z.workers}</Cell><Cell className="whitespace-nowrap">{at(z.checked_at)}</Cell><Cell><Simulated when={z.simulated} /></Cell></tr>))}</Table></Card>
+            <tr key={z.pincode}><Cell><button type="button" onClick={() => pick(z.pincode)} className="text-emerald-700 dark:text-emerald-400 hover:underline">{z.area}</button> <span className="text-xs text-gray-500 dark:text-gray-400">{z.pincode}</span></Cell><Cell>{z.city}</Cell><Cell><Badge kind={severity(z.score)[2]}>{z.score ?? '–'} {severity(z.score)[0]}</Badge></Cell><Cell>{z.workers}</Cell><Cell className="whitespace-nowrap">{at(z.checked_at)}</Cell><Cell><Simulated when={z.simulated} /></Cell></tr>))}</Table></Card>
         </>)}</Loaded>
       {params.get('area') && <ZoneDetail pincode={params.get('area')} onClose={() => setParams({})} />}
     </>

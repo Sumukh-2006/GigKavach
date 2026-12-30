@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { staff } from '../api/client';
-import { Badge, Button, Card, Cell, Facts, Loaded, PageTitle, Pager, Simulated, Stat, Table, Tabs } from '../components/common/ui';
+import { Badge, Button, Card, Cell, Facts, Loaded, PageTitle, Pager, Simulated, Stat, Stats, Table, Tabs } from '../components/common/ui';
 import { useToast } from '../context/live';
 import { useAction, useData } from '../hooks/useData';
 import { at, CAUSES, CLAIM, number, rupeesExact, titled } from '../utils/format';
@@ -16,16 +16,28 @@ function Decide({ path, id, reload, yes = 'Approve', no = 'Reject' }) {
   return <span className="flex gap-2" data-id={id}><Button small busy={busy === 'true'} disabled={Boolean(busy)} onClick={() => send(true)}>{yes}</Button><Button small variant="outline" busy={busy === 'false'} disabled={Boolean(busy)} onClick={() => send(false)}>{no}</Button></span>;
 }
 
+const TINTS = ['#dff1ea', '#fdeedd', '#dcebf5'];
+
+/** Claims to decide on, each sliding over the last, so one is in front at a time. */
+const Cases = ({ items, reload }) => (
+  <ul className="cases">{items.map((c, i) => { const score = c.fraud_score == null ? null : Math.round(c.fraud_score * 100); return (
+    <li key={c.id} className="case" style={{ '--i': Math.min(i, 5), '--tint': TINTS[i % 3] }}>
+      <div><strong>{c.worker}</strong><p>{CAUSES[c.cause]}, {c.area}. Trust {Math.round(c.gig_score)}</p><p className="case-sum">{rupeesExact(c.amount)}</p><Simulated when={c.is_simulated} /></div>
+      <div><p>{c.reasons.join('. ') || 'No reason recorded'}</p><div className="case-meter" aria-hidden="true"><i style={{ width: `${score ?? 0}%` }} /></div><p>{score == null ? 'No fraud score' : `Fraud score ${score}%`}{c.fraud_source === 'rules' && ', rules only'}</p></div>
+      <div><p className="mb-2">Decide by {at(c.review_due_at)}</p><Decide path={`/claims/${c.id}/review`} id={c.id} reload={reload} yes="Pay the rest" /></div>
+    </li>); })}</ul>
+);
+
 function Claims({ status }) {
   const [page, setPage] = useState(1);
   const list = useData(`/claims?page=${page}&size=20&status=${status}`, { on: ['claims'] });
   return (
     <Loaded from={list} empty={status === 'review' ? 'Nothing is waiting for review' : 'No claims here'} isEmpty={(d) => !d.items.length}>{(d) => (
       <>
-        <Table head={['Worker', 'Event', 'Amount', 'Fraud score', 'Why', status === 'review' ? 'Decide by' : 'Checked', '']}>{d.items.map((c) => (
+        {status === 'review' ? <Cases items={d.items} reload={list.reload} /> : <Table head={['Worker', 'Event', 'Amount', 'Fraud score', 'Why', 'Checked', '']}>{d.items.map((c) => (
           <tr key={c.id}><Cell><span className="block font-medium">{c.worker}</span><span className="text-xs text-gray-500 dark:text-gray-400">Trust {Math.round(c.gig_score)}</span></Cell><Cell>{CAUSES[c.cause]}, {c.area}<span className="block"><Simulated when={c.is_simulated} /></span></Cell>
-            <Cell>{rupeesExact(c.amount)}</Cell><Cell>{c.fraud_score == null ? '–' : `${Math.round(c.fraud_score * 100)}%`}{c.fraud_source === 'rules' && <span className="block text-xs">rules only</span>}</Cell><Cell className="max-w-xs">{c.reasons.join('. ') || '–'}</Cell><Cell className="whitespace-nowrap">{at(status === 'review' ? c.review_due_at : c.assessed_at)}</Cell>
-            <Cell>{status === 'review' ? <Decide path={`/claims/${c.id}/review`} id={c.id} reload={list.reload} yes="Pay the rest" /> : <Badge kind={CLAIM[c.status][1]}>{CLAIM[c.status][0]}</Badge>}</Cell></tr>))}</Table>
+            <Cell>{rupeesExact(c.amount)}</Cell><Cell>{c.fraud_score == null ? '–' : `${Math.round(c.fraud_score * 100)}%`}{c.fraud_source === 'rules' && <span className="block text-xs">rules only</span>}</Cell><Cell className="max-w-xs">{c.reasons.join('. ') || '–'}</Cell><Cell className="whitespace-nowrap">{at(c.assessed_at)}</Cell>
+            <Cell><Badge kind={CLAIM[c.status][1]}>{CLAIM[c.status][0]}</Badge></Cell></tr>))}</Table>}
         <Pager data={d} onPage={setPage} />
       </>)}</Loaded>
   );
@@ -48,8 +60,8 @@ export default function Fraud() {
   const summary = useData('/fraud', { on: ['claims'] });
   return (
     <>
-      <PageTitle title="Claims & fraud" text="A claim in review gets half at once and the rest within 48 hours, even if nobody looks at it. Missing location data alone never blocks anyone." />
-      <Loaded from={summary}>{(s) => <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><Stat label="Checked, 30 days" value={number(s.totals.checked)} /><Stat label="Approved" value={number(s.totals.approved)} accent="green" /><Stat label="In review" value={number(s.totals.review)} accent="amber" /><Stat label="Blocked" value={number(s.totals.blocked)} accent="red" /></div>}</Loaded>
+      <PageTitle title="Claims & fraud" text="A claim in review gets half at once and the rest within 48 hours, even if nobody looks at it. Missing location data alone never blocks anyone." figure={summary.data && { shape: 'text', value: number(summary.data.totals.review), label: 'Waiting for review' }} />
+      <Loaded from={summary}>{(s) => <Stats><Stat label="Checked, 30 days" value={number(s.totals.checked)} /><Stat label="Approved" value={number(s.totals.approved)} kind="good" /><Stat label="Blocked" value={number(s.totals.blocked)} kind="bad" /></Stats>}</Loaded>
       <Card><div className="mb-4"><Tabs value={tab} onChange={(t) => setParams({ tab: t })} options={TABS} /></div>{tab === 'appeals' ? <Appeals /> : tab === 'phones' ? <PhoneChanges /> : <Claims key={tab} status={tab} />}</Card>
       <Loaded from={summary}>{(s) => (
         <div className="grid lg:grid-cols-2 gap-6">

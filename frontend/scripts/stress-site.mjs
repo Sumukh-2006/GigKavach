@@ -2,9 +2,11 @@
  * Stress test for the website, against the running stack. It only reads, so no data changes.
  * Usage: node scripts/stress-site.mjs   (SITE=http://localhost:8080)
  */
+import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const SITE = process.env.SITE || 'http://localhost:8080';
+const PASSWORD = process.env.DEMO_PASSWORD || readFileSync(new URL('../../.env', import.meta.url), 'utf8').match(/^DEMO_PASSWORD=(.*)$/m)[1];
 const checks = [];
 const check = (name, ok, detail) => { checks.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(46)} ${detail}`); };
 const at = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))];
@@ -38,11 +40,32 @@ await ride('Laptop', { viewport: { width: 1440, height: 820 } }, 1, 55);
 await ride('Slow laptop, 4 times slower', { viewport: { width: 1366, height: 700 } }, 4, 40);
 await ride('Phone, 4 times slower', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, 4, 40);
 
+/** The pages after sign-in: move between all of them, scrolling and pointing, while the drops rearrange. */
+async function work(name, options, slowdown, goal) {
+  const page = await (await browser.newContext(options)).newPage(); const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(`${SITE}/login`); await page.getByLabel('Email address').fill('demo@gigkavach.local'); await page.getByLabel('Password').fill(PASSWORD); await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForSelector('.sky[data-live]');
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
+  const r = await page.evaluate(async () => {
+    const frames = []; let last = performance.now(); let on = true;
+    const step = (now) => { frames.push(now - last); last = now; dispatchEvent(new PointerEvent('pointermove', { clientX: innerWidth * (0.5 + 0.4 * Math.sin(now / 300)), clientY: 160 })); if (on) requestAnimationFrame(step); }; requestAnimationFrame(step);
+    const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    for (const link of document.querySelectorAll('aside nav a')) { link.click(); await wait(900); for (let y = 0; y < 5; y += 1) { scrollTo(0, y * 130); await wait(60); } scrollTo(0, 0); }
+    on = false; return { frames: frames.slice(1) };
+  });
+  const typical = at(r.frames, 0.5);
+  check(`${name}: all nine pages after sign-in`, 1000 / typical >= goal && !errors.length, `${(1000 / typical).toFixed(0)} frames a second, 95% of frames within ${at(r.frames, 0.95).toFixed(0)} ms${errors[0] ? `, ${errors[0]}` : ''}`);
+  await page.context().close();
+}
+await work('Laptop', { viewport: { width: 1440, height: 820 } }, 1, 55);
+await work('Slow laptop, 4 times slower', { viewport: { width: 1366, height: 700 } }, 4, 40);
+
 /** Coming and going must give memory and graphics contexts back. */
 const page = await (await browser.newContext()).newPage(); const warnings = []; page.on('console', (m) => /context/i.test(m.text()) && warnings.push(m.text()));
 const cdp = await page.context().newCDPSession(page); await cdp.send('HeapProfiler.enable');
 const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6; };
-const visit = async () => { await page.waitForSelector('.story[data-ready]'); await page.locator('.st-top a').first().click(); await page.waitForURL('**/worker*'); await page.goBack(); };
+const visit = async () => { await page.waitForSelector('.story[data-ready]'); await page.locator('.st-top a').first().click(); await page.waitForURL('**/login'); await page.goBack(); };
 await page.goto(SITE); for (let i = 0; i < 4; i += 1) await visit();
 const first = await heap(); for (let i = 0; i < 20; i += 1) await visit(); const after = await heap();
 check('20 more visits: memory given back', after - first < 5 && !warnings.length, `${first.toFixed(1)} MB, then ${after.toFixed(1)} MB${warnings[0] ? `, ${warnings[0]}` : ''}`);

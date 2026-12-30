@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Foil } from '../components/common/Foil';
 import { Mark } from '../components/common/Mark';
 import { Board } from './Board';
 import { createScene } from './scene';
@@ -74,18 +75,10 @@ function Lens() {
 }
 
 function Cover() {
-  const [plan, setPlan] = useState(2); const card = useRef(null); const [name, price, pct] = PLANS[plan];
-  const tilt = (e) => { const r = card.current.getBoundingClientRect(); const s = card.current.style; s.setProperty('--mx', clamp((e.clientX - r.left) / r.width)); s.setProperty('--my', clamp((e.clientY - r.top) / r.height)); };
+  const [plan, setPlan] = useState(2); const [name, price, pct] = PLANS[plan];
   return (
     <div className="st-cover">
-      <div className="st-foil-space" onPointerMove={tilt}>
-        <div ref={card} className="st-foil" data-plan={name}>
-          <div className="st-foil-sheen" /><div className="st-foil-lines" />
-          <div className="st-foil-top"><Mark />GigKavach</div>
-          <div><span className="st-foil-name">Ravi Kumar</span><span>Shield {name}</span></div>
-          <div className="st-foil-pct"><strong>{pct}%</strong><span>of daily earnings protected</span></div>
-        </div>
-      </div>
+      <Foil plan={name} name="Ravi Kumar" pct={pct} />
       <div className="st-cover-text">
         <h2>Choose how much to protect</h2>
         <p>Pay once a week by UPI. Move over the card to catch the light.</p>

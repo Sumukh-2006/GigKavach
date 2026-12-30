@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { staff } from '../api/client';
+import { Foil } from '../components/common/Foil';
 import { Badge, Button, Card, Cell, Field, Input, Loaded, PageTitle, Select, Table } from '../components/common/ui';
 import { useToast } from '../context/live';
 import { useAction, useData } from '../hooks/useData';
@@ -17,7 +18,7 @@ function Rules({ saved, reload, admin }) {
   };
   return (
     <form onSubmit={save}><fieldset disabled={!admin} className="space-y-6 min-w-0">
-      <Card title="Plans"><Table head={['Plan', 'Weekly price (₹)', 'Pays up to (% of daily earnings)']}>{s.plans.map((p, i) => <tr key={p.code}><Cell>{p.name}</Cell><Cell><Input type="number" min="1" max="1000" step="1" required aria-label={`${p.name} price`} value={p.weekly_price} onChange={plan(i, 'weekly_price')} className="!w-28" /></Cell><Cell><Input type="number" min="1" max="100" required aria-label={`${p.name} cover`} value={p.coverage_pct} onChange={plan(i, 'coverage_pct')} className="!w-28" /></Cell></tr>)}</Table><p className="text-xs mt-3">New prices apply from the next purchase. Cover already bought doesn&apos;t change.</p></Card>
+      <Card title="Plans"><div className="plan-cards">{s.plans.map((p) => <Foil key={p.code} plan={p.name.split(' ').at(-1)} name={p.name} title={`₹${p.weekly_price || 0} a week`} pct={p.coverage_pct || 0} note="of daily earnings" />)}</div><Table head={['Plan', 'Weekly price (₹)', 'Pays up to (% of daily earnings)']}>{s.plans.map((p, i) => <tr key={p.code}><Cell>{p.name}</Cell><Cell><Input type="number" min="1" max="1000" step="1" required aria-label={`${p.name} price`} value={p.weekly_price} onChange={plan(i, 'weekly_price')} className="!w-28" /></Cell><Cell><Input type="number" min="1" max="100" required aria-label={`${p.name} cover`} value={p.coverage_pct} onChange={plan(i, 'coverage_pct')} className="!w-28" /></Cell></tr>)}</Table><p className="text-xs mt-3">New prices apply from the next purchase. Cover already bought doesn&apos;t change.</p></Card>
       <Card title="Rules"><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Field label="Score that starts cover (30–95)"><Input type="number" min="30" max="95" required value={s.trigger_score} onChange={(e) => setS({ ...s, trigger_score: e.target.value })} /></Field>
         <Field label="Warn when payouts pass this % of premiums"><Input type="number" min="10" max="200" required value={s.loss_ratio_alert} onChange={(e) => setS({ ...s, loss_ratio_alert: e.target.value })} /></Field>
@@ -56,7 +57,7 @@ export default function Settings() {
   const settings = useData('/settings', { every: 1e8 });
   return (
     <>
-      <PageTitle title="Settings" text={admin ? 'Changes are saved in the database and used from the next check.' : 'Visitors can look but not change anything.'} />
+      <PageTitle title="Settings" text={admin ? 'Changes are saved in the database and used from the next check.' : 'Visitors can look but not change anything.'} figure={settings.data && { shape: 'ring', value: settings.data.trigger_score, fill: settings.data.trigger_score, label: 'Score that starts cover' }} />
       <Loaded from={settings}>{(s) => <Rules saved={s} reload={settings.reload} admin={admin} />}</Loaded>
       <Calendar admin={admin} /><FailedJobs admin={admin} />{admin && <Activity />}
     </>

@@ -107,16 +107,6 @@
 .st-plan { height: 190vh; }
 .st-plan .st-stick { display: grid; align-items: center; }
 .st-cover { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 7vw, 110px); align-items: center; }
-.st-foil-space { perspective: 1000px; padding: 24px; touch-action: pan-y; }
-.st-foil { --mx: .35; --my: .3; position: relative; aspect-ratio: 1.55; display: flex; flex-direction: column; justify-content: space-between; padding: 7%; border-radius: 22px; overflow: hidden; color: #f3f8fb; background: linear-gradient(140deg, #0a1f38, #0f4a52); box-shadow: 0 26px 60px rgb(12 37 64 / .38); transform: rotateY(calc((var(--mx) - .5) * 26deg)) rotateX(calc((.5 - var(--my)) * 20deg)); transition: transform .25s ease-out; }
-.st-foil > div:not([class*='sheen'], [class*='lines']) { position: relative; }
-/* The foil: a rainbow that slides with the pointer, showing only where light would land. */
-.st-foil-sheen { position: absolute; inset: 0; mix-blend-mode: hard-light; opacity: .82; background: radial-gradient(circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), #ffffffb0, #fff0 34%), linear-gradient(calc(105deg + var(--mx) * 40deg), #0d6b57, #2ee6a6, #39b6ff, #8f7bff, #ff83b9, #ffc777, #2ee6a6, #2a8fd0, #0d6b57); background-size: 100% 100%, 320% 320%; background-position: 0 0, calc(var(--mx) * 100%) calc(var(--my) * 100%); mask-image: radial-gradient(circle at calc(100% - var(--mx) * 60%) calc(20% + var(--my) * 60%), #000, #0000 88%); }
-.st-foil[data-plan='Basic'] .st-foil-sheen { opacity: .34; } .st-foil[data-plan='Plus'] .st-foil-sheen { opacity: .54; }
-.st-foil-lines { position: absolute; inset: 0; opacity: .3; background: repeating-radial-gradient(ellipse 42% 60% at 82% 44%, #0000 0 9px, #d6fff0 9px 10px); }
-.st-foil-top { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.3rem; } .st-foil-top svg { height: 1.9rem; }
-.st-foil-name { display: block; font-size: clamp(1.5rem, 2.7vw, 2.3rem); font-weight: 700; font-stretch: 110%; line-height: 1.1; }
-.st-foil-pct { display: flex; align-items: baseline; gap: .7rem; } .st-foil-pct strong { font-size: clamp(2.6rem, 5vw, 4.4rem); font-stretch: 88%; line-height: .9; }
 .st-cover-text > p { margin-top: 1rem; color: var(--soft); }
 .st-plans { display: grid; gap: .7rem; margin-top: 1.6rem; }
 .st-plans label { position: relative; display: flex; justify-content: space-between; align-items: center; padding: .95rem 1.2rem; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--edge); font-weight: 600; font-size: 1.2rem; cursor: pointer; overflow: hidden; }
@@ -128,9 +118,7 @@
 .st-look { position: relative; min-height: 100vh; display: flex; flex-direction: column; padding: 96px 0 28px; }
 .st-look-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.2rem; padding: 0 max(24px, calc((100vw - 1280px) / 2)) 1.6rem; }
 .st-look-do { display: flex; gap: .7rem; }
-.st-board { position: relative; flex: 1; min-height: 520px; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; }
-.st-board[data-held] { cursor: grabbing; }
-.st-tile { position: absolute; left: 0; top: 0; width: 352px; padding: 10px 10px 14px; border-radius: 16px; background: #fff; color: #0c2540; box-shadow: 0 10px 28px rgb(12 37 64 / .16); }
+.st-tile { display: block; width: 352px; padding: 10px 10px 14px; border-radius: 16px; background: #fff; color: #0c2540; box-shadow: 0 10px 28px rgb(12 37 64 / .16); }
 .st-tile:hover { box-shadow: 0 0 0 3px #0e8f66, 0 14px 34px rgb(12 37 64 / .24); }
 .st-tile img { width: 332px; height: 206px; object-fit: cover; object-position: 0 0; border-radius: 9px; background: #dfe9ee; }
 .st-tile strong { display: block; margin: .6rem .3rem 0; font-size: 1.25rem; line-height: 1.15; } .st-tile span { display: block; margin: 0 .3rem; color: #3b5670; }

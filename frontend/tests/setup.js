@@ -6,7 +6,7 @@ import { resetClients } from '../src/api/client';
 // jsdom has no layout, map or live-stream support.
 vi.mock('leaflet', () => {
   const layer = () => ({ addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis(), clearLayers: vi.fn() });
-  return { default: { map: vi.fn(() => ({ setView: vi.fn().mockReturnThis(), remove: vi.fn(), invalidateSize: vi.fn() })), tileLayer: vi.fn(layer), circleMarker: vi.fn(layer), layerGroup: vi.fn(layer) } };
+  return { default: { map: vi.fn(() => ({ setView: vi.fn().mockReturnThis(), remove: vi.fn(), invalidateSize: vi.fn(), on: vi.fn(), latLngToContainerPoint: () => ({ x: 0, y: 0 }) })), tileLayer: vi.fn(layer), circleMarker: vi.fn(layer), layerGroup: vi.fn(layer) } };
 });
 // Newer Node versions define an empty localStorage that hides the test browser's.
 for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(globalThis, name, { value: globalThis.jsdom.window[name], configurable: true });

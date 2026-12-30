@@ -266,3 +266,68 @@ test('the public pages are for the team, and the rider page still opens from its
   for (const path of ['/', '/login']) { await page.goto(path); await expect(page.getByText(/open the app|Email address/i).first()).toBeVisible(); await expect(page.locator('a[href^="/worker"]:not([href="/workers"])')).toHaveCount(0); }
   await page.goto('/worker'); await expect(page.getByLabel('Phone number')).toBeVisible();
 });
+
+const stormy = (page, on) => page.route('**/api/v1/zones', async (route) => { const r = await route.fetch(); const all = await r.json(); await route.fulfill({ response: r, json: all.map((z, i) => ({ ...z, disrupted: on && i === 0 })) }); });
+
+test('the sky above each page shows its main number and real weather', async ({ page }) => {
+  const problems = watch(page); await stormy(page, false); await signIn(page);
+  for (const [path, label] of [['dashboard', 'Workers covered now'], ['heatmap', 'Highest score now'], ['workers', 'Workers registered'], ['payouts', 'Paid so far'], ['analytics', 'Payouts, week by week'], ['fraud', 'Waiting for review'], ['simulator', 'Everyone you can chat as'], ['settings', 'Score that starts cover']]) {
+    await page.goto(`/${path}`);
+    await expect(page.locator('.sky-figure')).toContainText(label);
+    await expect(page.locator('.sky[data-live][data-weather="calm"]')).toBeVisible();
+  }
+  await page.unroute('**/api/v1/zones'); await stormy(page, true); await page.reload();
+  await expect(page.locator('.sky[data-weather="storm"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Disruption open in/ })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('the main number stays readable with less motion and without WebGL', async ({ browser }) => {
+  const calm = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage(); await signIn(calm);
+  await expect(calm.locator('.sky[data-live]')).toBeVisible();
+  const plain = await (await browser.newContext()).newPage();
+  await plain.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await signIn(plain);
+  const colour = await plain.locator('.sky-value').evaluate((el) => getComputedStyle(el).color);
+  expect(colour).not.toMatch(/, 0\)$/);
+});
+
+test('workers can be browsed on a board without edges, or as a table', async ({ page }) => {
+  await signIn(page); await page.goto('/workers');
+  const card = page.locator('.person').first(); await expect(card).toBeVisible();
+  const board = await page.locator('.st-board').boundingBox(); const before = (await card.boundingBox()).x;
+  await page.mouse.move(board.x + 500, board.y + 150); await page.mouse.down(); await page.mouse.move(board.x + 380, board.y + 190, { steps: 6 }); await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // dragging doesn't open the card under the pointer
+  expect(Math.abs((await card.boundingBox()).x - before)).toBeGreaterThan(60);
+  await card.focus(); await expect(card).toBeInViewport({ ratio: 1 }); await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').locator('.st-foil')).toBeVisible(); expect((await page.getByRole('dialog').boundingBox()).y).toBe(0); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Table', exact: true }).click(); await expect(page.getByRole('row').nth(5)).toBeVisible();
+  await page.reload(); await expect(page.getByRole('row').nth(5)).toBeVisible(); // the choice is remembered
+  await page.getByLabel('Search workers').fill('zzzz'); await expect(page.getByText('No workers match')).toBeVisible();
+});
+
+test('the lens on the map follows the pointer and can show the whole map', async ({ page }) => {
+  await signIn(page); await page.goto('/heatmap');
+  const map = page.getByLabel('Map of covered areas'); await map.scrollIntoViewIfNeeded(); const box = await map.boundingBox(); const lens = page.locator('.risk-ring');
+  await page.mouse.move(box.x + 200, box.y + 200); const a = await lens.boundingBox(); await page.mouse.move(box.x + 420, box.y + 200); const b = await lens.boundingBox();
+  expect(Math.round(b.x - a.x)).toBe(220);
+  await page.getByRole('button', { name: 'Whole map' }).click(); await expect(lens).toBeHidden(); await expect(page.locator('.risk[data-mode="all"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Map only' }).click(); await expect(page.locator('.risk')).toBeHidden();
+});
+
+test('claims to review stack up, and a payout can be followed step by step', async ({ page }) => {
+  await signIn(page); await page.goto('/fraud');
+  await expect(page.locator('.case').or(page.getByText('Nothing is waiting for review')).first()).toBeVisible();
+  if (await page.locator('.case').count() > 3) {
+    await page.getByRole('button', { name: 'Use dark colours' }).click(); // the cards stay light, so their words must stay dark
+    await expect(page.locator('html.dark')).toBeAttached(); await page.waitForTimeout(400);
+    await expect.poll(() => page.getByRole('button', { name: 'Reject' }).first().evaluate((el) => getComputedStyle(el).color)).toBe('rgb(12, 37, 64)');
+    await page.locator('.case').nth(3).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 60));
+    const tops = await page.locator('.case').evaluateAll((all) => all.slice(0, 3).map((el) => el.getBoundingClientRect().top));
+    expect(Math.min(...tops)).toBeGreaterThan(50); expect(Math.max(...tops)).toBeLessThan(160);
+  }
+  await page.goto('/payouts'); await page.getByRole('button', { name: 'History' }).first().click();
+  const trip = page.getByRole('group', { name: 'The payout, step by step' }); await expect(trip.locator('[data-now]')).toHaveCount(1);
+  const first = await trip.locator('[data-now]').textContent(); await page.getByRole('button', { name: 'Next step' }).click();
+  await expect.poll(() => trip.locator('[data-now]').textContent()).not.toBe(first);
+});

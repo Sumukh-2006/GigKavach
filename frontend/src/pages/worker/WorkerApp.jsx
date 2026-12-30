@@ -30,7 +30,7 @@ function CodeLogin() {
         {sent && <label className="block text-sm font-medium">Code<Input className="mt-1 tracking-widest" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" title="Six digits" autoFocus /></label>}
         {error && <p role="alert" className="text-sm !text-red-600 dark:!text-red-400">{error}</p>}
         <Button type="submit" busy={busy} className="w-full">{sent ? 'Open my page' : 'Send code'}</Button>
-        {sent && <button type="button" className="text-sm text-gigkavach-orange underline" onClick={() => { setSent(false); setError(''); }}>Use another number or get a new code</button>}
+        {sent && <button type="button" className="text-sm text-emerald-700 dark:text-emerald-400 underline" onClick={() => { setSent(false); setError(''); }}>Use another number or get a new code</button>}
       </form></div>
   );
 }
@@ -51,7 +51,7 @@ export default function WorkerApp() {
       <main className="px-4 space-y-4"><Routes>
         <Route path="status" element={<StatusView client={worker} canWork />} /><Route path="history" element={<HistoryView client={worker} />} /><Route path="messages" element={<Inbox />} /><Route path="profile" element={<ProfileView client={worker} />} /><Route path="*" element={<Navigate to="/worker/status" replace />} />
       </Routes></main>
-      <nav className="fixed bottom-0 inset-x-0 bg-white dark:bg-gigkavach-surface border-t border-gray-200 dark:border-gray-700"><ul className="max-w-lg mx-auto grid grid-cols-4">{TABS.map(([to, label, Icon]) => <li key={to}><NavLink to={to} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-xs ${isActive ? 'text-gigkavach-orange' : 'text-gray-600 dark:text-gray-300'}`}><Icon className="w-5 h-5" aria-hidden />{label}</NavLink></li>)}</ul></nav>
+      <nav className="fixed bottom-0 inset-x-0 bg-white dark:bg-gigkavach-surface border-t border-gray-200 dark:border-gray-700"><ul className="max-w-lg mx-auto grid grid-cols-4">{TABS.map(([to, label, Icon]) => <li key={to}><NavLink to={to} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-xs ${isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-600 dark:text-gray-300'}`}><Icon className="w-5 h-5" aria-hidden />{label}</NavLink></li>)}</ul></nav>
     </div>
   );
 }

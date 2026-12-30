@@ -91,7 +91,7 @@ void main() {
 const rand = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 /** Picks n spots inside whatever paint() draws, in page pixels. */
-function trace(n, w, h, paint) {
+export function trace(n, w, h, paint) {
   const c = document.createElement('canvas'); const k = Math.min(1, 1400 / w);
   c.width = Math.round(w * k); c.height = Math.round(h * k);
   const x = c.getContext('2d', { willReadFrequently: true }); x.scale(k, k); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; paint(x);
@@ -156,13 +156,13 @@ const FULL = `#version 300 es
 in vec2 aAt; void main() { gl_Position = vec4(aAt, 0., 1.); }`;
 
 /** Returns null where WebGL 2 is missing; the page then shows its plain version. */
-export function createScene(canvas, { still = false } = {}) {
+export function createScene(canvas, { still = false, drops, dot } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
   if (!gl) return null;
   const [back, b] = program(gl, FULL, BACK);
   const [drop, d] = program(gl, DROP_V, DROP_F);
-  let count = Math.min(window.innerWidth, window.innerHeight) < 700 ? 7000 : 16000;
-  let quality = 0.6; let w = 1; let h = 1; let dpr = 1; let raf = 0; let shown = ''; let cache = {}; let last = 0; let slow = 0; let frames = 0;
+  let count = Math.min(window.innerWidth, window.innerHeight) < 700 ? 7000 : drops ?? 16000;
+  let quality = 0.6; let w = 1; let h = 1; let dpr = 1; let raf = 0; let shown = ''; let cache = {}; let last = 0; let slow = 0; let frames = 0; let awake = true; const custom = {};
   const state = { from: 'rain', to: 'rain', mix: 0, rain: 1, alert: 0, day: 0, split: 0, warm: 0 };
   const pointer = { x: -999, y: -999, touch: 0 };
 
@@ -182,7 +182,7 @@ export function createScene(canvas, { still = false } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, small); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     cache = {}; shown = '';
   }
-  const shape = (name) => (cache[name] ??= SHAPES[name](count, w, h));
+  const shape = (name) => (cache[name] ??= (custom[name] || SHAPES[name])(count, w, h));
 
   function draw(now) {
     const t = still ? 12 : (now / 1000) % 3600;
@@ -199,14 +199,14 @@ export function createScene(canvas, { still = false } = {}) {
     gl.blitFramebuffer(0, 0, sw, sh, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(drop); gl.bindVertexArray(dropArray); const k = state.day; const lerp = (x, y) => x + (y - x) * k;
-    gl.uniform2f(d.uRes, w, h); gl.uniform2f(d.uPtr, pointer.x, pointer.y); gl.uniform1f(d.uTime, t); gl.uniform1f(d.uMix, state.mix); gl.uniform1f(d.uTouch, pointer.touch); gl.uniform1f(d.uDpr, dpr); gl.uniform1f(d.uDot, w < 700 ? 2.6 : 3.7);
+    gl.uniform2f(d.uRes, w, h); gl.uniform2f(d.uPtr, pointer.x, pointer.y); gl.uniform1f(d.uTime, t); gl.uniform1f(d.uMix, state.mix); gl.uniform1f(d.uTouch, pointer.touch); gl.uniform1f(d.uDpr, dpr); gl.uniform1f(d.uDot, dot ?? (w < 700 ? 2.6 : 3.7));
     gl.uniform3f(d.uLight, lerp(0.86, 0.06), lerp(0.93, 0.55), lerp(0.97, 0.4)); gl.uniform3f(d.uAccent, lerp(1, 0.1), lerp(0.55, 0.66), lerp(0.28, 0.46)); gl.uniform1f(d.uWarm, state.warm);
     gl.drawArrays(gl.POINTS, 0, count);
   }
 
   function frame(now) {
     raf = 0;
-    if (gl.isContextLost() || document.hidden) return;
+    if (gl.isContextLost() || document.hidden || !awake) return;
     // A slow device gets a simpler picture instead of a jerky one.
     if (last && now - last < 200) { frames += 1; slow += now - last; }
     if (frames === 45) { if (slow / frames > 26 && quality > 0.25) { quality -= 0.2; count = Math.round(count * 0.75); size(); } frames = 0; slow = 0; }
@@ -223,6 +223,10 @@ export function createScene(canvas, { still = false } = {}) {
   return {
     set(changes) { Object.assign(state, changes); if (still) wake(); },
     point(x, y) { if (!still) { pointer.touch = Math.min(1, pointer.touch + Math.hypot(x - pointer.x, y - pointer.y) / 260); } pointer.x = x; pointer.y = y; },
+    /** Adds a shape of the page's own. Only the last few are kept, since numbers change all day. */
+    define(name, draw) { custom[name] = draw; delete cache[name]; const names = Object.keys(custom); for (const old of names.slice(0, -6)) if (old !== state.from && old !== state.to) { delete custom[old]; delete cache[old]; } },
+    resize() { if (canvas.clientWidth !== w || canvas.clientHeight !== h) resize(); },
+    run(on) { awake = on; if (on) wake(); },
     stats: () => ({ quality, count }),
     destroy() {
       cancelAnimationFrame(raf); raf = 1; window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', wake);
