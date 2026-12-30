@@ -13,6 +13,7 @@ services:
       - --server-id=1
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
+      - --log-bin-trust-function-creators=1
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?copy .env.example to .env first}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-gigkavach}
