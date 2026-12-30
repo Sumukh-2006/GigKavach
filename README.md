@@ -73,10 +73,10 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 
 | Measured on a MacBook, 30 Dec 2026 | Result | Target |
 |---|---|---|
-| Area scores from cache, 95th percentile | 8 ms | 50 ms |
-| Dashboard with 20 users, 95th percentile | 46 ms | 300 ms |
-| Chat reply delivered, 95th percentile | 218 ms | 1,000 ms |
-| Payouts a minute, mock gateway, 1 / 2 / 4 workers | 13,143 / 22,425 / 30,252 | 500 |
+| Area scores from cache, 95th percentile | 18 ms | 50 ms |
+| Dashboard with 20 users, 95th percentile | 47 ms | 300 ms |
+| Chat reply delivered, 95th percentile | 206 ms | 1,000 ms |
+| Payouts a minute, mock gateway, 1 / 2 / 4 workers | 14,061 / 24,406 / 34,230 | 500 |
 
 **What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
 

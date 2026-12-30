@@ -34,7 +34,7 @@ To open MySQL: `docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql
 | Dead-letter queue | `status = 'dead'` in `outbox` | Settings → Failed jobs |
 | Leader election with a lease | `queueing/leader.py` | `docker compose kill scheduler-1`, then watch the other take over |
 | Replication lag | `/health/detail` | System health on the dashboard |
-| Horizontal scaling | `--scale worker-2=3` | [Load test](test-results/load-test.txt): 13,143 → 22,425 → 30,252 payouts a minute |
+| Horizontal scaling | `--scale worker-2=3` | [Load test](test-results/load-test.txt): 14,061 → 24,406 → 34,230 payouts a minute |
 | Load balancing, health checks | `frontend/Caddyfile` | Kill `api-1`; the site keeps answering |
 | Circuit breaker | `services/signals.py`, `cache.py` | After three failures a source is skipped for a minute |
 | Graceful degradation | [Failure table](ARCHITECTURE.md#when-something-fails) | `docker compose stop redis`, then start a storm |
