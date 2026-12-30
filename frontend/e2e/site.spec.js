@@ -457,3 +457,19 @@ test('the menu works with less motion, and on a phone it is out of reach until i
   await expect(phone.locator('.side')).toBeHidden(); await phone.getByRole('button', { name: 'Open menu' }).tap(); await expect(phone.getByRole('button', { name: 'Close menu' })).toBeFocused();
   await expect(phone.locator('.side').getByRole('link', { name: 'Workers' })).toBeInViewport(); await phone.locator('.side').getByRole('link', { name: 'Workers' }).tap(); await expect(phone).toHaveURL(/workers$/); await expect(phone.locator('.side')).toBeHidden(); await expect(phone.locator('.peek')).toBeHidden();
 });
+
+test('a sideways swipe on the trackpad moves every board, and up and down still scrolls the page', async ({ page }) => {
+  await signIn(page);
+  for (const path of ['/workers', '/payouts', '/dashboard', '/heatmap', '/fraud?tab=approved', '/']) {
+    await page.goto(path); const board = page.locator('.st-board').first(); await board.waitFor();
+    if (path === '/') { await page.locator('.story[data-ready]').waitFor(); await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); }
+    await board.evaluate((el, home) => home || el.scrollIntoView({ block: 'center', behavior: 'instant' }), path === '/'); await page.waitForTimeout(500);
+    const box = await board.boundingBox(); await page.mouse.move(box.x + box.width / 2, Math.min(700, box.y + box.height / 2));
+    const x = () => board.locator('.st-spot').first().evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41); const top = () => page.evaluate(() => window.scrollY); const url = page.url();
+    const [x0, y0] = [await x(), await top()]; for (let i = 0; i < 4; i++) await page.mouse.wheel(20, 3); // a real swipe is never quite level
+    await expect.poll(async () => Math.round(x0 - (await x())), { message: path }).toBeGreaterThan(70); expect(Math.round(x0 - (await x())), path).toBeLessThan(110); expect(await top(), path).toBe(y0);
+    const x1 = await x(); await page.waitForTimeout(250); for (let i = 0; i < 4; i++) await page.mouse.wheel(-20, 0); await expect.poll(async () => Math.round((await x()) - x1), { message: path }).toBeGreaterThan(50);
+    if (path !== '/') { await page.waitForTimeout(250); const x2 = await x(); await page.mouse.wheel(4, -120); await expect.poll(top, { message: path }).toBeLessThan(y0); expect(Math.abs((await x()) - x2), path).toBeLessThan(1); }
+    expect(page.url()).toBe(url);
+  }
+});
