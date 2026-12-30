@@ -26,7 +26,7 @@ To open MySQL: `docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql
 
 | Idea | Where | How to show it |
 |---|---|---|
-| Cache-aside with expiry | `cache.cached()` | The dashboard drops from MySQL time to about a millisecond on the second read |
+| Cache-aside with expiry | `cache.cached()` | Open the dashboard twice within 15 seconds; the second read comes from Redis |
 | Stopping a cache stampede | The lock and 10% random expiry in `cache.cached()` | One caller refills while the rest wait |
 | Transactional outbox | `queueing/jobs.py` | A job can't be lost between MySQL and Redis |
 | Message queue, consumer groups | Redis Streams in `queueing/streams.py` | Two workers share one queue |
