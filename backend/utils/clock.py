@@ -9,7 +9,9 @@ _fixed: datetime | None = None
 
 
 def utcnow() -> datetime:
-    return _fixed or datetime.now(timezone.utc).replace(tzinfo=None)
+    """Whole milliseconds, because that is what MySQL stores; finer values would not compare equal."""
+    now = _fixed or datetime.now(timezone.utc).replace(tzinfo=None)
+    return now.replace(microsecond=now.microsecond // 1000 * 1000)
 
 
 def set_fixed(value: datetime | None) -> None:
