@@ -101,11 +101,12 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 331 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 374 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
 npm run e2e                              # full journeys in Chrome; the project must be running
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
 ../scripts/test-system.sh                # everything together, then every part switched off while it works, on a separate copy (20 minutes)
+python3 ../scripts/check-live.py         # is live data arriving, and is every score right? Only reads
 python3 scripts/failure-test.py          # breaks things on purpose
 scripts/load-test.sh                     # measures speed, then resets the demo data
 scripts/stress-bot.sh                    # 60 people at once, on a stand-in for Telegram

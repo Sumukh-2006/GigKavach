@@ -265,6 +265,56 @@ async def test_two_family_members_are_reviewed_and_three_accounts_on_one_phone_a
     assert {r["status"] for r in await db.fetch("SELECT status FROM claims WHERE claim_date = :d", d=tomorrow.date())} == {"blocked"}
 
 
+HOME, MUMBAI = (12.9352, 77.6245), (19.07, 72.87)
+
+
+async def track(worker_id, places, every=10):
+    for i, (lat, lng) in enumerate(places):
+        await locate(worker_id, lat, lng, minutes=[-30 + i * every])
+        if (lat, lng) == MUMBAI:
+            await db.write("UPDATE telemetry_pings SET pincode = NULL WHERE lat = :a", a=lat)
+
+
+@pytest.mark.parametrize("why,places,expected", [
+    ("steady", [HOME] * 9, "approved"),
+    ("one wrong reading in the middle", [HOME] * 4 + [MUMBAI] + [HOME] * 4, "review"),
+    ("one wrong reading at the start", [MUMBAI] + [HOME] * 8, "review"),
+    ("jumping back and forth", [HOME, MUMBAI] * 4 + [HOME], "blocked"),
+])
+async def test_one_wrong_gps_reading_is_looked_at_but_never_blocks(why, places, expected):
+    w = await insured(pings=False)
+    await track(w["id"], places)
+    await storm()
+    assert await db.scalar("SELECT status FROM claims") == expected, why
+
+
+async def test_accounts_paid_into_one_upi_id_are_noticed():
+    a = await insured(upi_id="one@upi"); await insured(upi_id="ONE@upi")
+    await storm()
+    assert {r["status"] for r in await db.fetch("SELECT status FROM claims")} == {"review"}
+    await insured(upi_id="one@upi")
+    tomorrow = NOON + timedelta(days=1)
+    for r in await db.fetch("SELECT id FROM workers"):
+        await locate(r["id"], base=tomorrow)
+    await storm(2, tomorrow)
+    assert {r["status"] for r in await db.fetch("SELECT status FROM claims WHERE claim_date = :d", d=tomorrow.date())} == {"blocked"}
+    assert "UPI" in await db.scalar("SELECT detail FROM fraud_flags WHERE worker_id = :w AND severity = 'block'", w=a["id"])
+
+
+@pytest.mark.parametrize("pings,expected", [(True, "review"), ("elsewhere", "blocked")])
+async def test_the_model_alone_never_refuses_money_but_can_with_a_second_sign(monkeypatch, pings, expected):
+    from ml import models
+    monkeypatch.setattr(models, "fraud_score", lambda row: 0.95)
+    w = await insured(pings=pings is True)
+    if pings == "elsewhere":
+        await locate(w["id"])
+        await db.write("UPDATE telemetry_pings SET pincode = '560102' WHERE created_at < :n", n=clock.to_utc(NOON - timedelta(minutes=1)))
+        await db.write("UPDATE telemetry_pings SET pincode = '560102' WHERE created_at > :n", n=clock.to_utc(NOON + timedelta(minutes=20)))
+        await locate(w["id"], minutes=[-1])
+    await storm()
+    assert await db.scalar("SELECT status FROM claims") == expected
+
+
 async def test_the_same_payment_job_delivered_many_times_pays_once():
     await insured()
     await storm()

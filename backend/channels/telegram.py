@@ -231,7 +231,7 @@ async def _link(chat: int, contact: dict, message_key: str) -> None:
 
 
 async def _location(phone: str, where: dict) -> None:
-    """A live location shared in the chat counts as the phone's location, but only during a shift."""
+    """The phone's own live location counts, but only during a shift."""
     worker = await db.scalar("SELECT w.id FROM workers w JOIN work_sessions s ON s.worker_id = w.id AND s.ended_at IS NULL WHERE w.phone = :p", p=phone)
     if worker:
         area = await areas.nearest(where["latitude"], where["longitude"])
@@ -260,7 +260,12 @@ async def handle(update: dict) -> None:
         return
     phone = link["phone"]
     if message.get("location") and not pressed:
-        await _location(phone, message["location"])
+        # A pin can be dropped anywhere on the map, and a forwarded location is somebody else's.
+        if message["location"].get("live_period") and not message.get("forward_origin"):
+            await _location(phone, message["location"])
+        elif not update.get("edited_message"):
+            language = await db.scalar("SELECT language FROM workers WHERE phone = :p", p=phone) or "en"
+            await _try("sendMessage", chat_id=chat, text=word("location", language))
         return
     if update.get("edited_message"):
         return

@@ -205,7 +205,7 @@ async def test_a_demo_ends_when_a_payout_fails_and_when_nobody_is_covered(api, d
         await jobs.drain()
         return (await api.get(f"/demo/storm/{run}", headers=data)).json()
 
-    await db.write("UPDATE workers SET upi_id = 'broken@fail' LIMIT 1000")
+    await db.write("UPDATE workers SET upi_id = CONCAT(RIGHT(phone, 9), '@fail') LIMIT 1000")
     s = await play()
     assert s["finished"] and s["claims"] > 0 and s["paid_count"] == 0 and s["failed"] == s["payouts"] > 0
     await db.write("UPDATE policies SET status = 'expired' LIMIT 100000")
@@ -255,6 +255,18 @@ async def test_location_is_saved_with_its_nearest_area(api):
     r = await api.post("/me/location", headers={"X-Share-Token": token}, json=dict(lat=12.936, lng=77.625))
     assert r.status_code == 201 and r.json()["area"] == "Koramangala"
     assert (await api.post("/me/location", headers={"X-Share-Token": token}, json=dict(lat=999, lng=0))).status_code == 422
+
+
+async def test_the_phone_that_shares_a_location_is_remembered_for_the_shared_phone_check(api):
+    from services import share
+    await seed.ensure_reference()
+    w = await f.worker(device_id=None)
+    token = {"X-Share-Token": (await share.create(w["id"], "start")).rsplit("/", 2)[1]}
+    here = dict(lat=12.936, lng=77.625)
+    assert (await api.post("/me/location", headers=token, json=dict(here, device="3f2c9a50-aaaa-4bbb-8ccc-1234567890ab"))).status_code == 201
+    assert (await api.post("/me/location", headers=token, json=here)).status_code == 201  # an older page sends none; the known one stays
+    assert await db.scalar("SELECT device_id FROM workers WHERE id = :i", i=w["id"]) == "3f2c9a50-aaaa-4bbb-8ccc-1234567890ab"
+    assert (await api.post("/me/location", headers=token, json=dict(here, device="x" * 65))).status_code == 422
 
 
 def signed(body: dict, secret="test-webhook-secret"):

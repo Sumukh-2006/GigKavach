@@ -40,12 +40,24 @@ The backend is one codebase that runs as three kinds of process, so a slow weath
 
 **A known limit of the score:** with the city weights the team chose, extreme rain alone reaches only 30 to 40 points. A storm needs other signals too, or an official NDMA alert rated Extreme, which sets the score to 95.
 
+**What the fraud check looks at**
+
+| Sign | Result |
+|---|---|
+| One reading that jumped too far, two accounts on one phone or one UPI ID, most readings outside the area, too few readings | Half now, and a person looks |
+| Two or more jumps, three accounts on one phone or one UPI ID, three readings marked fake | Refused, with the reason and an appeal |
+| The model finds the pattern unusual | On its own, only a review. Together with a sign above, it can refuse |
+
+Only a live location counts in Telegram: a pin can be dropped anywhere, and a forwarded one is somebody else's.
+**A known limit:** neither browsers nor Telegram say whether a fake-location app is running. The field exists for a future phone app; until then such an app is caught only by jumps, the wrong area or shared accounts.
+
 ## When something fails
 
 | What fails | What happens |
 |---|---|
-| Weather or air quality source | Second source if a key is set, then the last good reading for 30 minutes (marked old), then "missing". Never a made-up value |
-| Our own internet | Seen as our problem, not a weather outage, so it pays nobody |
+| Weather or air quality source | Second source if a key is set, then the last good reading for 30 minutes (marked old), then "missing". Never a made-up value. Impossible or hours-old readings count as missing |
+| The government alert site | An alert it already gave stands until its own end time. A page we can't read is reported as "not checked", never as "no alert" |
+| Our own internet | Seen as our problem, not a weather outage, so it pays nobody. A Wi-Fi login page in place of every site counts as this too |
 | Redis, off or full | Reads and jobs use MySQL; live updates become a 15-second refresh. Logins, login codes and chat steps are never kept in Redis, so nothing old can come back with it |
 | A Telegram message the bot can't handle | It is logged and left behind; everyone else is answered |
 | Main MySQL | Pages read the standby and say so; changes get a clear 503; nothing is paid |

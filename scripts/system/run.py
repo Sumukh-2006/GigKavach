@@ -126,6 +126,73 @@ def _():
     return f"₹{payout[1]} on the phone, website, bank and database; " + paid_once(f"c.event_id={event}")
 
 
+@test("bot", "Fraud: honest riders are paid, doubtful ones get half and a person looks, cheats get nothing and are told why")
+def _():
+    shift = shift_now()
+    if not shift:
+        return "NOT RUN: nobody works between 2 and 6 AM, so a live storm has nobody to pay"
+    pin = "560041"
+    here = tuple(map(float, sql(f"SELECT lat, lng FROM zones WHERE pincode='{pin}'")[0]))
+    far, n, run = (19.0596, 72.8295), 6, uuid.uuid4().hex[:6]  # Mumbai
+    cases = [  # who, UPI ID, where the phone says it is, how, expected
+        ("honest", None, [here] * n, "bot", "approved"), ("honest on the website", None, [here] * n, "website", "approved"),
+        ("one wrong reading", None, [here] * 2 + [far] + [here] * 3, "bot", "review"), ("jumping between cities", None, [here, far] * 2 + [here] * 2, "bot", "blocked"),
+        ("pins dropped by hand", None, [here] * n, "pin", "review"), ("in Mumbai all day", None, [far] * n, "bot", None),
+        *[("family sharing a UPI ID", f"family{run}@upi", [here] * n, "bot", "review")] * 2, *[("one UPI ID, three accounts", f"farm{run}@upi", [here] * n, "bot", "blocked")] * 3,
+        *[("one phone, three accounts", None, [here] * n, "one phone", "blocked")] * 3]
+    links = {}
+
+    def arrive(case):
+        p = Person("Asha").join(pin, "1", shift, upi=case[1]).cover_now()
+        p.expect(lambda: p.type_only("/begin"), "STOP")
+        if case[3] in ("website", "one phone"):
+            token = docker("exec", "-T", "api-1", "python", "-c", f"import asyncio; from services import share; print(asyncio.run(share.create('{p.worker}', 'start')))")
+            links[p.id] = token.strip().rsplit("/", 2)[1]
+        return p
+    with ThreadPoolExecutor(4) as pool:
+        people = list(pool.map(arrive, cases))
+    ids = {p.id: p.worker for p in people}
+    everybody = ",".join(f"'{w}'" for w in ids.values())
+    sql(f"UPDATE work_sessions SET started_at = started_at - INTERVAL 1 HOUR WHERE worker_id IN ({everybody})")
+    for step in range(n):  # ten minutes pass between readings
+        sql(f"UPDATE telemetry_pings SET created_at = created_at - INTERVAL 10 MINUTE WHERE worker_id IN ({everybody})")
+        for p, (_, _, places, how, _) in zip(people, cases):
+            lat, lng = places[step]
+            if p.id in links:
+                device = f"one-shared-phone-{run}" if how == "one phone" else f"own-phone-{p.id:010d}"
+                status, got, _ = http("POST", f"{SITE}/api/v1/me/location", dict(lat=lat, lng=lng, device=device), {"X-Share-Token": links[p.id]})
+                assert status == 201, (status, got)
+            else:
+                p.share_location(lat, lng, live=how != "pin")
+        sent = (step + 1) * sum(c[3] != "pin" for c in cases)
+        until(lambda: int(one(f"SELECT COUNT(*) FROM telemetry_pings WHERE worker_id IN ({everybody})")) == sent, f"{sent} location readings", 30)
+    outside(rain={f"{here[0]},{here[1]}": 62}, alert=RED)
+    read = check_weather([pin])[pin]
+    assert read["score"] == 95, read
+    event = one(f"SELECT id FROM dci_events WHERE pincode='{pin}' AND NOT is_simulated AND ended_at IS NULL")
+    sql(f"UPDATE dci_events SET started_at = started_at - INTERVAL 30 MINUTE WHERE id={event}")
+    outside(rain={}, alert={})
+    check_weather([pin])
+    check_weather([pin])
+    until(lambda: one(f"SELECT COUNT(*) FROM claims WHERE event_id={event} AND status='open'") == "0", "every claim to be judged")
+    until(lambda: one(f"SELECT COUNT(*) FROM payouts p JOIN claims c ON c.id=p.claim_id WHERE c.event_id={event} AND p.status<>'paid'") == "0", "the payouts")
+    website = {c["id"]: c for c in get("/claims?size=100")["items"]}
+    wrong = []
+    for p, (who, _, _, _, expected) in zip(people, cases):
+        rows = sql(f"SELECT c.id, c.status, c.amount, COALESCE((SELECT SUM(amount) FROM payouts WHERE claim_id=c.id AND status='paid'),0) FROM claims c WHERE c.event_id={event} AND c.worker_id='{ids[p.id]}'")
+        found = rows[0][1] if rows else None
+        shown = website[rows[0][0]] if rows else None
+        share = float(rows[0][3]) / float(rows[0][2]) if rows and float(rows[0][2]) else 0
+        fine = found == expected and (not rows or shown["status"] == found and abs(share - dict(approved=1, review=0.5, blocked=0)[found]) < 0.01)
+        if not fine:
+            wrong.append((who, "expected", expected, "found", found, share, shown and shown.get("reasons")))
+        elif found == "blocked":
+            reason = shown["reasons"][0]
+            until(lambda: any(reason in m["text"] for m in p.screen().values()), f"{who}: being told why ({reason})")
+    assert not wrong, wrong
+    return f"{len(cases)} people in {len({c[0] for c in cases})} situations; " + paid_once(f"c.event_id={event}")
+
+
 @test("bot", "Everyone at once: 12 sign-ups, 4 storms and 200 page loads at the same moment")
 def _():
     def loads(_):

@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
+
 import httpx
 import pytest
 
@@ -46,8 +49,6 @@ AIR = httpx.Response(200, json={"current": {"us_aqi": 154}})
 
 
 def news(*titles, hours_ago=1):
-    from email.utils import format_datetime
-    from datetime import datetime, timedelta, timezone
     when = format_datetime(datetime.now(timezone.utc) - timedelta(hours=hours_ago))
     items = "".join(f"<item><title>{t}</title><pubDate>{when}</pubDate></item>" for t in titles)
     return httpx.Response(200, text=f"<rss version='2.0'><channel>{items}</channel></rss>")
@@ -121,6 +122,100 @@ async def test_only_an_extreme_official_alert_overrides(web, severity, expected)
     assert r["official_alert"] is expected
     if expected:
         assert r["alert_cause"] == "weather"
+
+
+RAIN = "Extremely heavy rain very likely over Bengaluru Urban"
+
+
+def ndma_page(*alerts, hours_ago=1):
+    """The government site sends this web page, not the feed that its address promises (seen on 30 December 2026)."""
+    when = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    rows = "".join(f'<dd>\n<a href="https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier={n}">{t}</a>\n</dd>\n<dt>\n<br>\n'
+                   f'<span class="comments">{when}</span>\n</dt>' for n, t in enumerate(alerts, 1))
+    return httpx.Response(200, headers={"Content-Type": "text/html;charset=UTF-8"}, text=(
+        '<html>\n<head>\n<META http-equiv="Content-Type" content="text/html; charset=UTF-8">\n</head>\n<body>\n<div id="logo">\n'
+        '<a href="https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml">All India: CAP Disaster Alert Feeds</a>\n</div>\n'
+        f'<dl>{rows}</dl></body></html>'))
+
+
+def cap(severity="Extreme", event="Very Heavy Rain", kind="Alert", hours_left=5):
+    ends = (datetime.now(timezone(timedelta(hours=5, minutes=30))) + timedelta(hours=hours_left)).isoformat(timespec="seconds")
+    return httpx.Response(200, text=(
+        f'<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2"><cap:status>Actual</cap:status><cap:msgType>{kind}</cap:msgType><cap:info>'
+        f'<cap:event>{event}</cap:event><cap:severity>{severity}</cap:severity><cap:expires>{ends}</cap:expires></cap:info></cap:alert>'))
+
+
+def calm(web, page, details=None):
+    web.update({"//api.open-meteo.com": weather(), "air-quality": AIR, "thehindu": news(), "rss_india": page, "FetchXMLFile": details or cap()})
+
+
+@pytest.mark.parametrize("why,page,details,expected", [
+    ("a red alert", ndma_page(RAIN), cap(), True),
+    ("one in force for longer than six hours", ndma_page(RAIN, hours_ago=10), cap(), True),
+    ("not the highest level", ndma_page(RAIN), cap("Severe"), False),
+    ("already over", ndma_page(RAIN), cap(hours_left=-1), False),
+    ("cancelled", ndma_page(RAIN), cap(kind="Cancel"), False),
+    ("another place", ndma_page("Extremely heavy rain over Leh"), cap(), False),
+    ("a danger that isn't covered", ndma_page("Avalanche above Bengaluru"), cap(event="Avalanche"), False),
+    ("no alerts anywhere", ndma_page(), cap(), False),
+])
+async def test_official_alerts_are_read_from_the_page_the_government_really_sends(web, why, page, details, expected):
+    calm(web, page, details)
+    r = await signals.collect(ZONE)
+    assert r["official_alert"] is expected and r["detail"]["alerts_checked"] is True, why
+
+
+async def test_an_alert_written_in_the_citys_own_language_counts(web):
+    calm(web, ndma_page("अगले 3 घंटों में दिल्ली में अत्यंत भारी बारिश हो सकती है।"))
+    r = await signals.collect({**ZONE, "city": "Delhi", "pincode": "110001"})
+    assert r["official_alert"] is True and r["alert_cause"] == "weather"
+
+
+async def test_one_unreadable_alert_does_not_hide_the_next(web):
+    calm(web, ndma_page(RAIN, RAIN), lambda q: httpx.Response(200, text="<oops") if q.url.params["identifier"] == "1" else cap())
+    assert (await signals.collect(ZONE))["official_alert"] is True
+
+
+async def test_a_red_alert_stands_while_the_government_site_is_down_but_not_past_its_end(web, monkeypatch):
+    calm(web, ndma_page(RAIN), cap(hours_left=0.5))
+    assert (await signals.collect(ZONE))["official_alert"] is True
+    del web["rss_india"]
+    await make_stale()
+    assert (await signals.collect(ZONE))["official_alert"] is True
+    now = signals.time.time()
+    monkeypatch.setattr(signals.time, "time", lambda: now + 1860)
+    assert (await signals.collect(ZONE))["official_alert"] is False
+
+
+async def test_an_alert_page_we_cannot_read_is_reported_not_taken_as_no_alert(web):
+    calm(web, httpx.Response(200, text="<html>Site under maintenance</html>"))
+    assert (await signals.collect(ZONE))["detail"]["alerts_checked"] is False
+
+
+async def test_a_login_page_instead_of_every_site_is_our_own_outage_and_pays_nobody(web):
+    web[""] = httpx.Response(200, text="<html>Please log in to this Wi-Fi</html>")
+    r = await signals.collect(ZONE)
+    assert r["detail"]["offline"] is True and r["weather_ok"] is True
+
+
+@pytest.mark.parametrize("current", [
+    {"interval": 900, "precipitation": 0, "temperature_2m": 900}, {"interval": 900, "precipitation": -5, "temperature_2m": 28},
+    {"interval": 900, "precipitation": 900, "temperature_2m": 28}, {"interval": 0, "precipitation": 1, "temperature_2m": 28},
+    {"interval": 900, "precipitation": None, "temperature_2m": 28}, {"interval": 900, "precipitation": float("nan"), "temperature_2m": 28},
+    {"interval": 900, "precipitation": 20, "temperature_2m": 28, "time": "2020-01-01T00:00"}])
+async def test_an_impossible_or_stuck_reading_is_missing_not_scored(web, current):
+    import json
+    web.update({"//api.open-meteo.com": httpx.Response(200, text=json.dumps({"current": current})), "air-quality": AIR, "thehindu": news()})
+    r = await signals.collect(ZONE)
+    assert r["scores"]["weather"] is None and r["scores"]["heat"] is None
+
+
+@pytest.mark.parametrize("score,edges", [
+    (signals.rain_score, [(0, 0), (5, 0), (5.1, 40), (20, 40), (20.1, 70), (50, 70), (50.1, 100)]),
+    (signals.aqi_score, [(100, 0), (101, 40), (200, 40), (201, 70), (300, 70), (301, 100)]),
+    (signals.heat_score, [(37.9, 0), (38, 50), (40, 75), (42, 100), (45, 100)])])
+def test_the_edges_of_every_scale(score, edges):
+    assert [(x, score(x)) for x, _ in edges] == edges
 
 
 async def test_live_signals_can_be_switched_off():

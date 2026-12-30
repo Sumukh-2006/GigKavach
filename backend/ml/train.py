@@ -66,6 +66,9 @@ def fraud_data(n=16000):
             r.update(pings=int(rng.integers(0, 3)), zone_pct=1.0, speed_kmh=0.0)
         if not fraud and rng.random() < 0.04:  # GPS drift between tall buildings
             r.update(zone_pct=float(rng.uniform(.4, .8)), speed_kmh=float(rng.uniform(60, 180)))
+        if not fraud and rng.random() < 0.08:  # a stormy month: claims are opened by the weather, not by the worker
+            r["claims_7d"] = int(rng.integers(3, 8))
+            r["claims_30d"] = r["claims_7d"] + int(rng.integers(0, 18))
         if fraud:
             kind = rng.integers(0, 3)
             if kind == 0:  # not really there

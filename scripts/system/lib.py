@@ -135,8 +135,9 @@ class Person:
     def share_contact(self, seconds=20):
         return self._answered(lambda: self._send(**self.message(contact=dict(user_id=self.id, phone_number=self.phone[1:], first_name=self.name))), seconds)
 
-    def share_location(self, lat, lng):
-        self._send(**self.message(location=dict(latitude=lat, longitude=lng)))
+    def share_location(self, lat, lng, live=True):
+        """Live location, or a pin dropped on the map."""
+        self._send(**self.message(location=dict(latitude=lat, longitude=lng, **(dict(live_period=3600) if live else {}))))
 
     def tap(self, data):
         on_screen = [m for m in self.screen().values() if data in [b.get("callback_data") for b in m["buttons"]]]
@@ -180,7 +181,7 @@ class Person:
 
 def shift_now():
     """The button for a shift that is on at this moment in India (night runs to 2 AM), or None between 2 and 6 AM."""
-    hour = (time.gmtime().tm_hour * 60 + time.gmtime().tm_min + 330) // 60 % 24
+    hour = (time.gmtime().tm_hour * 60 + time.gmtime().tm_min + 330 + 60 * int(os.environ.get("SYSTEM_AHEAD", 0))) // 60 % 24
     return "3" if hour >= 18 or hour < 2 else "2" if hour >= 9 else "1" if hour >= 6 else None
 
 

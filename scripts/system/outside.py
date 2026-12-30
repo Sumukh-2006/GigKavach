@@ -86,6 +86,15 @@ def feed(titles: list) -> bytes:
     return f'<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'.encode()
 
 
+def ndma_page(titles) -> bytes:
+    """The government site answers with a web page, whatever its address promises. This is its real shape."""
+    now = formatdate(time.time(), usegmt=True)
+    rows = "".join(f'<dd>\n<a href="https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier={n}">{t}</a>\n</dd>\n<dt>\n<br>\n'
+                   f'<span class="comments">{now}</span>\n</dt>' for n, t in enumerate(titles, 1))
+    return ('<html>\n<head>\n<META http-equiv="Content-Type" content="text/html; charset=UTF-8">\n</head>\n<body>\n'
+            f'<a href="https://sachet.ndma.gov.in/">All India: CAP Disaster Alert Feeds</a>\n<dl>{rows}</dl></body></html>').encode()
+
+
 class Outside(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -128,7 +137,7 @@ class Outside(BaseHTTPRequestHandler):
                 return self.answer(200, dict(data=dict(values=dict(precipitationIntensity=rain.get(q["location"][0], 0), temperature=26))))
             if host == "api.open-meteo.com":
                 mm = rain.get(f"{q['latitude'][0]},{q['longitude'][0]}", 0)
-                return self.answer(200, dict(current=dict(precipitation=mm / 4, interval=900, temperature_2m=26)))
+                return self.answer(200, dict(current=dict(precipitation=mm / 4, interval=900, temperature_2m=26, time=time.strftime("%Y-%m-%dT%H:%M", time.gmtime()))))
             if host == "api.waqi.info":
                 return self.answer(200, dict(data=dict(aqi=61)))
             if host == "air-quality-api.open-meteo.com":
@@ -138,7 +147,7 @@ class Outside(BaseHTTPRequestHandler):
             if host == "sachet.ndma.gov.in":
                 if "FetchXMLFile" in url.path:
                     return self.answer(200, b'<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><info><severity>Extreme</severity></info></alert>', "text/xml")
-                return self.answer(200, feed(list(enumerate(alert.values(), 1))), "application/rss+xml")
+                return self.answer(200, ndma_page(alert.values()), "text/html;charset=UTF-8")
         self.answer(404, {})
 
     do_POST = do_GET

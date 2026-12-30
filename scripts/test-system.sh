@@ -17,6 +17,10 @@ if [ ! -f "$SYSTEM_DIR/cert/ca.pem" ]; then (
   printf 'subjectAltName=DNS:api.telegram.org,DNS:api.tomorrow.io,DNS:api.open-meteo.com,DNS:air-quality-api.open-meteo.com,DNS:api.waqi.info,DNS:www.thehindu.com,DNS:sachet.ndma.gov.in,DNS:api.razorpay.com' > names
   openssl x509 -req -in cert.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile names -out cert.pem 2>/dev/null
 ); fi
+# Nobody works between 2 and 6 AM. At night the copy lives eight hours ahead, so its storms still have somebody to pay.
+hour=$(TZ=Asia/Kolkata date +%-H)
+[ "$hour" -ge 1 ] && [ "$hour" -lt 6 ] && export SYSTEM_AHEAD=8 || export SYSTEM_AHEAD=0
+sed "s/^IST = .*/IST = timezone(timedelta(hours=$((5 + SYSTEM_AHEAD)), minutes=30))/" backend/utils/clock.py > "$SYSTEM_DIR/clock.py"
 [ -n "$KEEP" ] || trap 'docker compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 docker compose up -d --build --wait outside mysql mysql-standby redis web api-1 api-2 worker-1 worker-2 scheduler-1 scheduler-2 backup
 docker compose up -d standby-setup

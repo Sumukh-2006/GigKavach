@@ -50,7 +50,7 @@ To open MySQL: `docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql
 
 - One function builds the features for training and live use (`ml/features.py`), and a test checks that both match.
 - Trained on made-up data. The test scores show the pipeline works, not real-world accuracy.
-- Rules run beside the fraud model. Missing location data alone never blocks anyone.
+- Rules run beside the fraud model. Neither missing location data nor the model alone ever blocks anyone.
 - The Claims & fraud page compares live scores with training and warns if they drift.
 
 ## A five-minute demo

@@ -13,7 +13,7 @@ x-apart: &apart
     RAZORPAY_KEY_SECRET: system-test
     RAZORPAY_ACCOUNT_NUMBER: "1"
     SSL_CERT_FILE: /outside/ca.pem
-  volumes: ["${SYSTEM_DIR:?run scripts/test-system.sh}/cert:/outside:ro"]
+  volumes: ["${SYSTEM_DIR:?run scripts/test-system.sh}/cert:/outside:ro", "${SYSTEM_DIR}/clock.py:/app/utils/clock.py:ro"]
   dns: ["172.31.99.250"]  # it answers that no outside name exists
   extra_hosts:
     - "api.telegram.org:172.31.99.250"

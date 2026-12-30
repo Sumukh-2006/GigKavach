@@ -209,12 +209,23 @@ async def test_slash_start_opens_the_menu_and_does_not_start_a_shift(tg):
 
 async def test_live_location_counts_only_during_a_shift(tg):
     await join(tg)
-    here = {"message_id": 9, "chat": {"id": CHAT, "type": "private"}, "from": {"id": CHAT}, "location": {"latitude": 12.935, "longitude": 77.624}}
+    here = {"message_id": 9, "chat": {"id": CHAT, "type": "private"}, "from": {"id": CHAT}, "location": {"latitude": 12.935, "longitude": 77.624, "live_period": 3600}}
     await tg.send(message=here)
     assert await db.scalar("SELECT COUNT(*) FROM telemetry_pings") == 0
     await tg.say("/begin")
     await tg.send(edited_message=here)
     assert await db.scalar("SELECT pincode FROM telemetry_pings") == "560034"
+
+
+@pytest.mark.parametrize("why,change", [
+    ("a pin dropped by hand", dict(location={"latitude": 12.935, "longitude": 77.624})),
+    ("somebody else's location, forwarded", dict(forward_origin={"type": "user"}, location={"latitude": 12.935, "longitude": 77.624, "live_period": 3600}))])
+async def test_only_the_phones_own_live_location_counts(tg, why, change):
+    await join(tg)
+    await tg.say("/begin")
+    await tg.send(message={"message_id": 9, "chat": {"id": CHAT, "type": "private"}, "from": {"id": CHAT}, **change})
+    assert await db.scalar("SELECT COUNT(*) FROM telemetry_pings") == 0, why
+    assert "Share live location" in tg.text()
 
 
 async def test_local_links_are_left_out_because_telegram_refuses_them(tg, monkeypatch):

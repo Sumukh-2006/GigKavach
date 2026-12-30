@@ -8,6 +8,13 @@ import { at, date, rupees, severity, SHIFTS, titled } from '../../utils/format';
 
 const cover = (p) => (!p ? 'No cover. Send RENEW in chat.' : p.started ? `${p.name}, until ${at(p.covers_until)}` : `${p.name}, starts ${at(p.covers_from)}`);
 
+/** A random number kept in this browser. It says nothing about the phone, only that two accounts use the same one. */
+function deviceId() {
+  let id = localStorage.getItem('gk.device');
+  if (!id) { id = crypto.randomUUID(); localStorage.setItem('gk.device', id); }
+  return id;
+}
+
 /** Shares the phone's location every five minutes, only while the worker is on shift with the page open. */
 function useLocation(client, on) {
   const [place, setPlace] = useState(null);
@@ -15,7 +22,7 @@ function useLocation(client, on) {
     if (!on) return undefined;
     if (!navigator.geolocation) { queueMicrotask(() => setPlace({ error: "This phone can't share its location." })); return undefined; }
     const share = () => navigator.geolocation.getCurrentPosition(
-      ({ coords }) => client.post('/me/location', { lat: coords.latitude, lng: coords.longitude }).then(setPlace).catch((e) => setPlace({ error: e.message })),
+      ({ coords }) => client.post('/me/location', { lat: coords.latitude, lng: coords.longitude, device: deviceId() }).then(setPlace).catch((e) => setPlace({ error: e.message })),
       () => setPlace({ error: 'Location is off. You are still covered in your registered areas.' }), { enableHighAccuracy: true, timeout: 20000 });
     share();
     const timer = setInterval(share, 5 * 60 * 1000);

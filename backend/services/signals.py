@@ -9,7 +9,8 @@ import calendar
 import logging
 import re
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
+from html import unescape
 from xml.etree import ElementTree
 
 import feedparser
@@ -28,7 +29,9 @@ _memory: dict[str, dict] = {}  # this process's own copy, for when Redis is down
 FEEDS = {"Bengaluru": "bangalore", "Chennai": "chennai", "Delhi": "Delhi", "Mumbai": "mumbai"}
 SOCIAL = re.compile(r"\b(bandh|curfew|section 144|shutdown|riots?|unrest|road blockades?|(?:transport|auto|taxi|bus|cab) strike)\b", re.I)
 ALERT_CAUSES = (("weather", r"rain|flood|cyclone|thunder|storm"), ("heat", r"heat"), ("aqi", r"smog|air quality"), ("social", r"curfew|bandh"))
-CITY_NAMES = {"Bengaluru": r"bengaluru|bangalore", "Chennai": "chennai", "Delhi": r"\bdelhi\b", "Mumbai": "mumbai"}
+# Alerts are often written only in the state's own language.
+CITY_NAMES = {"Bengaluru": r"bengaluru|bangalore|ಬೆಂಗಳೂರು", "Chennai": r"chennai|சென்னை", "Delhi": r"\bdelhi\b|दिल्ली", "Mumbai": r"mumbai|मुंबई|मुम्बई"}
+ALERT_ROW = re.compile(r'identifier=(\d+)">(.*?)</a>', re.S)
 
 
 def rain_score(mm_per_hour: float) -> int:
@@ -45,6 +48,33 @@ def heat_score(celsius: float) -> int:
 
 class Skipped(Exception):
     pass
+
+
+def _sane(value, low: float, high: float) -> float:
+    """A broken sensor must not look like a storm, or hide one."""
+    if not low <= float(value) <= high:
+        raise ValueError(f"impossible reading {value}")
+    return float(value)
+
+
+def _weather(rain, temp, source: str) -> dict:
+    return dict(rain=round(_sane(rain, 0, 500), 1), temp=_sane(temp, -40, 60), source=source)
+
+
+def _current(body: dict) -> dict:
+    """Open-Meteo says when a reading is from; one that stopped moving hours ago isn't current."""
+    now = body["current"]
+    if "time" in now and clock.utcnow() - datetime.fromisoformat(now["time"]) > timedelta(hours=3):
+        raise ValueError(f"reading is from {now['time']}")
+    return now
+
+
+def _feed(content: bytes) -> list:
+    """A login or error page is not an empty feed: without this check it would read as 'nothing happened'."""
+    feed = feedparser.parse(content)
+    if not feed.version:
+        raise ValueError("not a news feed")
+    return feed.entries
 
 
 async def _get(source: str, url: str, **params) -> httpx.Response:
@@ -67,25 +97,25 @@ async def _tomorrow(zone):
     r = await _get("tomorrow.io", "https://api.tomorrow.io/v4/weather/realtime", location=f"{zone['lat']},{zone['lng']}",
                    apikey=get_settings().TOMORROW_IO_API_KEY)
     v = r.json()["data"]["values"]
-    return dict(rain=float(v.get("precipitationIntensity") or v.get("rainIntensity") or 0), temp=float(v["temperature"]), source="Tomorrow.io")
+    return _weather(v.get("precipitationIntensity") or v.get("rainIntensity") or 0, v["temperature"], "Tomorrow.io")
 
 
 async def _open_meteo(zone):
     r = await _get("open-meteo", "https://api.open-meteo.com/v1/forecast", latitude=zone["lat"], longitude=zone["lng"],
                    current="temperature_2m,precipitation")
-    now = r.json()["current"]
+    now = _current(r.json())
     # Rain is the total over a short interval; turn it into millimetres an hour.
-    return dict(rain=round(float(now["precipitation"]) * 3600 / now["interval"], 1), temp=float(now["temperature_2m"]), source="Open-Meteo")
+    return _weather(float(now["precipitation"]) * 3600 / now["interval"], now["temperature_2m"], "Open-Meteo")
 
 
 async def _aqicn(zone):
     r = await _get("aqicn", f"https://api.waqi.info/feed/geo:{zone['lat']};{zone['lng']}/", token=get_settings().AQICN_API_TOKEN)
-    return dict(aqi=float(r.json()["data"]["aqi"]), source="AQICN")
+    return dict(aqi=_sane(r.json()["data"]["aqi"], 0, 2000), source="AQICN")
 
 
 async def _open_meteo_air(zone):
     r = await _get("open-meteo-air", "https://air-quality-api.open-meteo.com/v1/air-quality", latitude=zone["lat"], longitude=zone["lng"], current="us_aqi")
-    return dict(aqi=float(r.json()["current"]["us_aqi"]), source="Open-Meteo air quality")
+    return dict(aqi=_sane(_current(r.json())["us_aqi"], 0, 2000), source="Open-Meteo air quality")
 
 
 def _recent(entry, hours: int) -> bool:
@@ -95,24 +125,39 @@ def _recent(entry, hours: int) -> bool:
 
 async def _news(zone):
     r = await _get("news", f"https://www.thehindu.com/news/cities/{FEEDS[zone['city']]}/feeder/default.rss")
-    titles = [e.title for e in feedparser.parse(r.content).entries if _recent(e, 12) and SOCIAL.search(e.title)]
+    titles = [e.title for e in _feed(r.content) if _recent(e, 12) and SOCIAL.search(e.title)]
     return dict(headlines=titles[:3], score=min(100, 35 * len(titles)), source="The Hindu")
 
 
+def _alert_list(r: httpx.Response) -> list[tuple[str, str]]:
+    """(identifier, title) of each alert. The site sends a web page where its address promises a feed, so both are read."""
+    if "CAP Disaster Alert Feeds" in r.text:
+        return [(number, unescape(title)) for number, title in ALERT_ROW.findall(r.text)]
+    links = [(re.search(r"identifier=(\d+)", e.get("link", "")), e.title) for e in _feed(r.content)]
+    return [(found[1], title) for found, title in links if found]
+
+
 async def _official(zone):
-    """An official alert counts only if the government rates it Extreme and names this city."""
+    """An official alert counts while it is in force, if the government rates it Extreme and names this city."""
     base = "https://sachet.ndma.gov.in/cap_public_website/"
-    r = await _get("ndma", base + "rss/rss_india.xml")
-    city = re.compile(CITY_NAMES[zone["city"]], re.I)
-    for e in feedparser.parse(r.content).entries:
-        found = re.search(r"identifier=(\d+)", e.get("link", ""))
-        if not found or not _recent(e, 6) or not city.search(e.title):
+    city, unread = re.compile(CITY_NAMES[zone["city"]], re.I), None
+    for number, title in _alert_list(await _get("ndma", base + "rss/rss_india.xml")):
+        if not city.search(title):
             continue
-        cap = ElementTree.fromstring((await _get("ndma", base + "FetchXMLFile", identifier=found[1])).content)
-        severity = next((x.text for x in cap.iter() if x.tag.endswith("severity")), "")
-        cause = next((c for c, words in ALERT_CAUSES if re.search(words, e.title, re.I)), None)
-        if severity == "Extreme" and cause:
-            return dict(alert=True, cause=cause, title=e.title[:200], source="NDMA")
+        try:
+            cap = ElementTree.fromstring((await _get("ndma", base + "FetchXMLFile", identifier=number)).content)
+        except (ElementTree.ParseError, httpx.HTTPError, Skipped) as e:
+            unread = e
+            continue
+        facts = {}
+        for x in cap.iter():
+            facts.setdefault(x.tag.rsplit("}", 1)[-1], (x.text or "").strip())
+        ends = datetime.fromisoformat(facts["expires"]).timestamp() if facts.get("expires") else time.time() + 6 * 3600
+        cause = next((c for c, words in ALERT_CAUSES if re.search(words, f"{title} {facts.get('event', '')}", re.I)), None)
+        if facts.get("severity") == "Extreme" and facts.get("msgType") != "Cancel" and cause and ends > time.time():
+            return dict(alert=True, cause=cause, title=title[:200], ends=ends, source="NDMA")
+    if unread:
+        raise unread  # "no alert" would be a guess
     return dict(alert=False, source="NDMA")
 
 
@@ -152,10 +197,11 @@ async def collect(zone: dict) -> dict:
     # If nothing outside answers, our own internet is down. That isn't a weather outage, so it must not pay anyone.
     offline = not any((weather, air, news, official))
     show = lambda r, *keys: None if r is None else {k: r[k] for k in (*keys, "source", "old")}
-    alert = bool(official and official["alert"] and not official["old"])
+    # If the site stops answering during a storm, an alert it gave us stands until its own end time.
+    alert = bool(official and official["alert"] and official["ends"] > time.time())
     # Delivery platforms publish no such data, so live scores use four of the five signals.
     return dict(scores=dict(weather=weather and rain_score(weather["rain"]), heat=weather and heat_score(weather["temp"]),
                             aqi=air and aqi_score(air["aqi"]), social=news and news["score"], platform=None),
                 official_alert=alert, alert_cause=official["cause"] if alert else None, weather_ok=weather is not None or offline,
                 detail=dict(weather=show(weather, "rain", "temp"), aqi=show(air, "aqi"), social=show(news, "headlines"),
-                            official=official["title"] if alert else None, offline=offline))
+                            official=official["title"] if alert else None, alerts_checked=official is not None, offline=offline))

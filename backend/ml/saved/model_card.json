@@ -15,11 +15,11 @@
     "test_mae": 0.0171
   },
   "fraud": {
-    "test_recall": 0.976,
-    "test_precision": 0.971,
-    "honest_flagged": 0.0043,
-    "honest_blocked": 0.0007,
-    "mean_score": 0.1303,
+    "test_recall": 0.985,
+    "test_precision": 0.949,
+    "honest_flagged": 0.0075,
+    "honest_blocked": 0.0057,
+    "mean_score": 0.124,
     "flag_threshold": 0.3
   }
 }
