@@ -16,7 +16,7 @@ backend/
 - Contains actual API keys, database URLs, Redis connection
 - Used for local development and Docker Compose
 - Format: `KEY=value` with real secrets from Supabase/API providers
-- Example: `SUPABASE_URL=https://rwzjpuxyaxjymhjkpxrm.supabase.co`
+- Example: `SUPABASE_URL=https://your-project.supabase.co`
 
 **backend/.env.example** (Template for git)
 - Same keys as .env but with placeholder values
@@ -69,7 +69,7 @@ whatsapp-bot/
 **whatsapp-bot/.env** (Local Development)
 - Backend URL: `http://localhost:8000` (for local testing)
 - Bot port: `3001`
-- WhatsApp phone: `8792525542` (actual number)
+- WhatsApp phone: `9876543210` (actual number)
 
 **whatsapp-bot/.env.example** (Template for git)
 - Backend URL: `http://localhost:8000` (same, since it's local reference)

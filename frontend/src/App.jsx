@@ -22,6 +22,7 @@ import ProfileShare from './pages/link/ProfileShare';
 import StatusShare from './pages/link/StatusShare';
 import HistoryShare from './pages/link/HistoryShare';
 import SharedWorkerProfile from './pages/SharedWorkerProfile';
+import StartWorkShare from './pages/link/StartWorkShare';
 
 // Protected Layout wrapper
 const ProtectedLayout = ({ children }) => {
@@ -150,6 +151,7 @@ export default function App() {
       <Route path="/link/:shareToken/profile" element={<ProfileShare />} />
       <Route path="/link/:shareToken/status" element={<StatusShare />} />
       <Route path="/link/:shareToken/history" element={<HistoryShare />} />
+      <Route path="/link/:shareToken/start" element={<StartWorkShare />} />
       
       {/* PWA Worker Routes */}
       <Route

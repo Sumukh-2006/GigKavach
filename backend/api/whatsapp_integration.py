@@ -26,7 +26,7 @@ BOT_SERVICE_URL = settings.BOT_API_URL or "http://localhost:3001"
 
 class SendMessageRequest(BaseModel):
     """Request to send a message via WhatsApp bot"""
-    phone: str  # e.g., "918074725459"
+    phone: str  # e.g., "919876543210"
     message: str
     message_type: Optional[str] = None  # e.g., "disruption_alert", "payout_sent"
 
@@ -101,7 +101,7 @@ async def send_whatsapp_message(req: SendMessageRequest):
     ```
     POST /api/v1/whatsapp/send-message
     {
-      "phone": "918074725459",
+      "phone": "919876543210",
       "message": "💸 ₹280 sent to your UPI...",
       "message_type": "payout_sent"
     }
@@ -138,7 +138,7 @@ async def broadcast_dci_alert(req: BroadcastDCIAlertRequest):
     {
       "pincode": "560047",
       "dci_score": 78,
-      "worker_phones": ["918074725459", "919876543210"],
+      "worker_phones": ["919876543210", "919876543210"],
       "severity": "high"
     }
     ```
@@ -169,7 +169,7 @@ async def send_payout_confirmation(req: PayoutConfirmationRequest):
     ```
     POST /api/v1/whatsapp/send-payout-confirmation
     {
-      "phone": "918074725459",
+      "phone": "919876543210",
       "amount": 280,
       "upi": "ravi@upi",
       "ref": "RZP12345",

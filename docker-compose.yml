@@ -1,22 +1,52 @@
-services:
-  backend:
-    build: ./backend
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app
-    environment:
-      - DATABASE_URL=https://rwzjpuxyaxjymhjkpxrm.supabase.co
+# Local data stores for GigKavach.
+# Ports 3307 and 6380 avoid clashing with a MySQL or Redis already on your machine.
+name: gigkavach
 
-  frontend:
-    build: ./frontend
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --server-id=1
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?copy .env.example to .env first}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gigkavach}
+      MYSQL_USER: ${MYSQL_USER:-gigkavach}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?copy .env.example to .env first}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
     volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
-    depends_on:
-      - backend
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # TCP on purpose: the temporary server used during first setup has no TCP port.
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    # noeviction: job queues live here, so Redis must refuse writes rather than drop jobs.
+    command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
-  frontend_node_modules:
+  mysql_data:
+  redis_data:

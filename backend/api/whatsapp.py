@@ -65,7 +65,7 @@ def send_whatsapp_alert(worker_id: str, message_type: str, context: dict = None)
     # Simplified mock-to-real mapping for demo
     # In production, look up phone from worker_id in DB
     success = notify_worker(
-        phone_number="+918074725459", # Default demo worker
+        phone_number="+919876543210", # Default demo worker
         message_key=message_type, 
         language="en", 
         **context

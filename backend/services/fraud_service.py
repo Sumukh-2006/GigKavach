@@ -30,28 +30,60 @@ class FraudDetectionService:
     
     def check_fraud(self, claim, worker_history=None, user_context=None):
         """
-        Check claim for fraud.
-        
-        Args:
-            claim (dict): Claim data (dci_score, gps_coordinates, etc.)
-            worker_history (dict, optional): Worker's claim history
-            user_context (dict, optional): Additional context (user_id, api_version, etc.)
-        
-        Returns:
-            dict with keys:
-              - is_fraud (bool)
-              - fraud_score (float): 0-1
-              - decision (str): APPROVE|FLAG_50|BLOCK
-              - fraud_type (str): Type of fraud detected (if any)
-              - payout_action (str): What to do with payout (100%|50%_HOLD_48H|0%)
-              - explanation (str): Human-readable reason
-              - timestamp (str): ISO timestamp
-              - detector_version (str): Model version
-              - audit_log (dict): For logging/debugging
+        Check claim for fraud with full behavioral context.
         """
-        
         try:
-            # Get fraud detection result
+            # 1. Enrich with worker's registered pins for Zone Loyalty check
+            worker_id = claim.get('worker_id')
+            from utils.db import get_supabase
+            sb = get_supabase()
+            
+            if worker_id and 'worker_registered_pins' not in claim:
+                try:
+                    w_data = sb.table("workers").select("pin_codes").eq("id", worker_id).execute()
+                    if w_data.data:
+                        claim['worker_registered_pins'] = w_data.data[0].get('pin_codes', [])
+                except Exception as db_e:
+                    logger.warning(f"Failed to fetch worker pins for loyalty check: {db_e}")
+
+            # 2. Enrich with Behavioral Telemetry Pulses (Signal 1 & 4)
+            if worker_id and 'telemetry_pulses' not in claim:
+                try:
+                    from datetime import datetime, timedelta, timezone
+                    cutoff = (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat()
+                    
+                    logs = sb.table("activities").select("description, date")\
+                             .eq("worker_id", worker_id)\
+                             .gte("date", cutoff)\
+                             .like("description", "Location Pulse%")\
+                             .order("date", desc=True)\
+                             .execute()
+                    
+                    pulses = []
+                    for log in (logs.data or []):
+                        desc = log.get("description", "")
+                        # Robust Parsing: "Location Pulse: 12.97, 77.59 (IP: ...)"
+                        try:
+                            if ":" not in desc or "," not in desc: continue
+                            
+                            # Extract everything between first ":" and first "("
+                            payload = desc.split(":", 1)[1].split("(", 1)[0].strip()
+                            lat_str, lon_str = payload.split(",", 1)
+                            
+                            pulses.append({
+                                "lat": float(lat_str.strip()), 
+                                "lon": float(lon_str.strip()), 
+                                "timestamp": log.get("date")
+                            })
+                        except (ValueError, IndexError): 
+                            continue
+                    
+                    claim['telemetry_pulses'] = pulses
+                    logger.debug(f"[FRAUD ENRICH] Sourced {len(pulses)} behavioral pulses for worker {worker_id}")
+                except Exception as tel_e:
+                    logger.warning(f"Failed to fetch telemetry pulses: {tel_e}")
+
+            # 3. Get fraud detection result
             result = self.detector.detect_fraud(claim, worker_history)
             
             # Map decision to payout action
@@ -90,7 +122,6 @@ class FraudDetectionService:
                 logger.warning(f"[FRAUD DETECTED] {log_msg} - {response['fraud_type']}")
                 
                 # INTEGRATION: Update GigScore based on fraud tier
-                worker_id = claim.get('worker_id')
                 if worker_id:
                     if response['decision'] == 'FLAG_50':
                         update_gig_score(worker_id, GigScoreEvent.FRAUD_TIER_1, {"claim_id": claim.get('claim_id')})
@@ -103,7 +134,6 @@ class FraudDetectionService:
         
         except Exception as e:
             logger.error(f"Fraud detection error: {str(e)}")
-            # Safe default: flag suspicious claims
             return {
                 'is_fraud': True,
                 'fraud_score': 0.5,

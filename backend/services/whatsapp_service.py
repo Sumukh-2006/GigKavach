@@ -156,11 +156,11 @@ MESSAGES: dict[str, dict[str, str]] = {
 
     # HELP command
     "help": {
-        "en": "GigKavach Commands:\n• STATUS — Zone DCI & coverage\n• RENEW — Renew for next week\n• SHIFT — Update working hours\n• LANG — Change language\n• APPEAL — Contest a decision\n• HELP — Show this menu",
-        "kn": "GigKavach ಆಜ್ಞೆಗಳು:\n• STATUS — ಝೋನ್ DCI & ಕವರೇಜ್\n• RENEW — ಮುಂದಿನ ವಾರ ನವೀಕರಿಸಿ\n• SHIFT — ಕೆಲಸದ ಸಮಯ ನವೀಕರಿಸಿ\n• LANG — ಭಾಷೆ ಬದಲಿಸಿ\n• APPEAL — ನಿರ್ಧಾರವನ್ನು ಆಕ್ಷೇಪಿಸಿ",
-        "hi": "GigKavach कमांड:\n• STATUS — जोन DCI और कवरेज\n• RENEW — अगले हफ्ते नवीनीकरण\n• SHIFT — काम का समय बदलें\n• LANG — भाषा बदलें\n• APPEAL — फैसले को चुनौती दें",
-        "ta": "GigKavach கட்டளைகள்:\n• STATUS — மண்டல DCI & அட்டை\n• RENEW — அடுத்த வாரம் புதுப்பிக்க\n• SHIFT — வேலை நேரம் புதுப்பிக்க\n• LANG — மொழி மாற்று\n• APPEAL — முடிவை சவால் செய்",
-        "te": "GigKavach కమాండ్లు:\n• STATUS — జోన్ DCI & కవరేజ్\n• RENEW — వచ్చే వారం రెన్యూ\n• SHIFT — పని సమయం అప్డేట్\n• LANG — భాష మార్చు\n• APPEAL — నిర్ణయాన్ని సవాల్ చేయి",
+        "en": "GigKavach Commands:\n• START — Begin work & verify location\n• STOP — End work & stop tracking\n• STATUS — Zone DCI & coverage\n• RENEW — Renew for next week\n• SHIFT — Update working hours\n• LANG — Change language\n• APPEAL — Contest a decision",
+        "kn": "GigKavach ಆಜ್ಞೆಗಳು:\n• START — ಕೆಲಸ ಪ್ರಾರಂಭಿಸಿ\n• STOP — ಕೆಲಸ ನಿಲ್ಲಿಸಿ\n• STATUS — ಝೋನ್ DCI & ಕವರೇಜ್\n• RENEW — ಮುಂದಿನ ವಾರ ನವೀಕರಿಸಿ\n• SHIFT — ಕೆಲಸದ ಸಮಯ ನವೀಕರಿಸಿ\n• LANG — ಭಾಷೆ ಬದಲಿಸಿ",
+        "hi": "GigKavach कमांड:\n• START — काम शुरू करें\n• STOP — काम बंद करें\n• STATUS — जोन DCI और कवरेज\n• RENEW — अगले हफ्ते नवीनीकरण\n• SHIFT — काम का समय बदलें\n• LANG — भाषा बदलें",
+        "ta": "GigKavach கட்டளைகள்:\n• START — வேலையைத் தொடங்கு\n• STOP — வேலையை நிறுத்து\n• STATUS — மண்டல DCI & அட்டை",
+        "te": "GigKavach కమాండ్లు:\n• START — పని ప్రారంభించు\n• STOP — పని ఆపివేయి\n• STATUS — జోన్ DCI & కవరేజ్",
     },
 }
 

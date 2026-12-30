@@ -284,7 +284,7 @@ Sessions persist in `./data/sessions/`:
 ```bash
 ls data/sessions/
 # 919876543210.json
-# 918074725459.json
+# 919876543210.json
 # 917262819000.json
 ```
 

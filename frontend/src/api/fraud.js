@@ -50,4 +50,12 @@ export const fraudAPI = {
   getHealth: () => {
     return apiClient.get('/api/v1/fraud/health');
   },
+
+  /**
+   * Log passive behavioral telemetry (GPS + IP).
+   * POST /api/v1/telemetry/location
+   */
+  logTelemetry: (telemetryData) => {
+    return apiClient.post('/api/v1/telemetry/location', telemetryData);
+  },
 };

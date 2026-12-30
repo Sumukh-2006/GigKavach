@@ -324,7 +324,7 @@ Sessions are stored as JSON in `./data/sessions/{phone}.json`:
 ```json
 {
   "userId": "550e8400-e29b-41d4-a716-446655440000",
-  "phone": "918074725459",
+  "phone": "919876543210",
   "language": "en",
   "onboardingStep": "complete",
   "platform": "Zomato",

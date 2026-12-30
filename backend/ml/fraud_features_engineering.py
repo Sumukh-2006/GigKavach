@@ -11,12 +11,13 @@ Total: 33 features (24 original + 9 new history-based)
 import numpy as np
 from datetime import datetime
 from typing import Dict, Optional, List
+import math
 
 
 class FraudFeaturesEngineer:
     """Extract all fraud detection features from claim + worker history."""
     
-    # Original 24 features (Stages 1 & 2)
+    # Original 26 features (Stages 1 & 2)
     ORIGINAL_FEATURES = [
         'gps_ip_distance_km', 'gps_verified_pct', 'claims_in_zone_2min',
         'claim_timestamp_std_sec', 'dci_score', 'dci_above_threshold',
@@ -28,10 +29,12 @@ class FraudFeaturesEngineer:
         'platform_gps_composite_flag', 'disruption_outside_shift',
         'baseline_earnings', 'dci_deviation_from_threshold',
         'num_times_near_threshold_last_7days', 'claims_last_1hr',
-        'claims_last_24hr', 'avg_time_between_claims'
+        'claims_last_24hr', 'avg_time_between_claims',
+        'zone_loyalty_match', 'cell_tower_mismatch'
     ]
     
     # New 9 features (Stage 3 only - require worker history)
+    # ... (rest stays same)
     STAGE3_FEATURES = [
         'claims_last_7_days', 'avg_dci_at_claim', 'dci_threshold_proximity',
         'time_since_last_claim', 'claim_amount_zscore', 'zone_claim_density',
@@ -80,8 +83,19 @@ class FraudFeaturesEngineer:
         features['registration_days_ago'] = float(claim.get('registration_days_ago', 100))
         features['device_unique_workers_count'] = float(claim.get('device_unique_workers_count', 1))
         features['device_accounts_flagged_pct'] = float(claim.get('device_accounts_flagged_pct', 0))
-        features['gps_movement_entropy'] = float(claim.get('gps_movement_entropy', 0.7))
-        features['gps_stationary_duration_pct'] = float(claim.get('gps_stationary_duration_pct', 0.15))
+        # Behavioral Signals (Entropy & Stationary %)
+        # If we have raw telemetry pulses (from the Start Work command), calculate real values
+        telemetry = claim.get('telemetry_pulses', [])
+        if telemetry and len(telemetry) >= 3:
+            behavioral = FraudFeaturesEngineer._calculate_behavioral_signals(telemetry)
+            features['gps_movement_entropy'] = behavioral['entropy']
+            features['gps_stationary_duration_pct'] = behavioral['stationary_pct']
+        else:
+            # Security Hardlock: If no telemetry pulses are detected, assume zero behavioral entropy.
+            # This forces workers to use the START command to prove human presence.
+            features['gps_movement_entropy'] = 0.0
+            features['gps_stationary_duration_pct'] = 1.0
+            
         features['order_completion_pct_during_disruption'] = float(claim.get('order_completion_pct_during_disruption', 0.1))
         features['platform_gps_composite_flag'] = float(claim.get('platform_gps_composite_flag', 0))
         features['disruption_outside_shift'] = float(claim.get('disruption_outside_shift', 0))
@@ -91,6 +105,16 @@ class FraudFeaturesEngineer:
         features['claims_last_1hr'] = float(claim.get('claims_last_1hr', 0))
         features['claims_last_24hr'] = float(claim.get('claims_last_24hr', 3))
         features['avg_time_between_claims'] = float(claim.get('avg_time_between_claims', 4000))
+        
+        # Signal 1 & 6 Implementation (Zone Loyalty & Cell Tower)
+        # Loyalty: Does claim pincode match any of the worker's registered pins?
+        claim_pin = str(claim.get('pincode', ''))
+        registered_pins = claim.get('worker_registered_pins', [])
+        features['zone_loyalty_match'] = 1.0 if claim_pin in registered_pins else 0.0
+        
+        # Cell Tower: If provided in payload, compare with GPS. If not, assume match (0.0 mismatch)
+        # In a real app, 'cell_tower_location' would be resolved via carrier API or Tower DB
+        features['cell_tower_mismatch'] = float(claim.get('cell_tower_mismatch', 0.0))
         
         # ========= STAGE 3 FEATURES (7 new, from history) =========
         
@@ -179,3 +203,46 @@ class FraudFeaturesEngineer:
         c = 2 * np.arcsin(np.sqrt(a))
         
         return R * c
+
+    @staticmethod
+    def _calculate_behavioral_signals(pulses: List[Dict]) -> Dict:
+        """
+        Calculates entropy and stationary duration from raw (lat, lon) telemetry.
+        pulses: List of {'lat': float, 'lon': float, 'timestamp': str}
+        """
+        if len(pulses) < 2:
+            return {'entropy': 0.0, 'stationary_pct': 1.0}
+            
+        lats = [p['lat'] for p in pulses]
+        lons = [p['lon'] for p in pulses]
+        
+        # 1. Entropy (Movement Variance)
+        # Genuine movement has natural jitter and path variance.
+        # Spoofed movement is often perfectly static (0 entropy) or robotic.
+        lat_std = np.std(lats)
+        lon_std = np.std(lons)
+        
+        # Baseline entropy for 100% genuine movement is ~0.7-1.0
+        # Scale the combined std to this range
+        combined_std = (lat_std + lon_std) * 1000 # Convert degrees to approx km/scale
+        entropy = min(1.0, combined_std / 0.1) # 100m variance = max entropy
+        
+        # 2. Stationary Pct
+        # Distance between consecutive pulses
+        stationary_count = 0
+        total_segments = len(pulses) - 1
+        
+        for i in range(total_segments):
+            d = FraudFeaturesEngineer._haversine_distance(
+                pulses[i]['lat'], pulses[i]['lon'], 
+                pulses[i+1]['lat'], pulses[i+1]['lon']
+            )
+            if d < 0.01: # Less than 10 meters movement in 5 mins = stationary
+                stationary_count += 1
+                
+        stationary_pct = stationary_count / total_segments
+        
+        return {
+            'entropy': round(float(entropy), 4),
+            'stationary_pct': round(float(stationary_pct), 4)
+        }

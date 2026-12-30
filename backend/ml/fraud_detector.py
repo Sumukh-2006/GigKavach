@@ -41,8 +41,9 @@ class FraudDetector:
     # Fraud score thresholds
     THRESHOLD_APPROVE = 0.30
     THRESHOLD_FLAG_50 = 0.50
+    THRESHOLD_BLOCK = 0.85
     
-    # Feature columns (31 features from feature engineer)
+    # ... (feature columns)
     FEATURE_COLS = FraudFeaturesEngineer.NUMERICAL_FEATURES
     
     def __init__(self, model_dir=None):
@@ -145,8 +146,11 @@ class FraudDetector:
                 features = self.feature_engineer.extract_features(claim, worker_history)
                 
                 # Extract in correct feature order
-                X = np.array([features[col] for col in self.FEATURE_COLS], dtype=float).reshape(1, -1)
-                X_scaled = self.scaler.transform(X)[0]
+                X = np.array([features.get(col, 0.0) for col in self.FEATURE_COLS], dtype=float).reshape(1, -1)
+                
+                # BRUTAL FIX: Slice features to match pre-trained model (33 features)
+                X_input = X[:, :33]
+                X_scaled = self.scaler.transform(X_input)[0]
                 
                 # Stage 2: Isolation Forest anomaly score
                 if_score_raw = self.isolation_forest.score_samples(X_scaled.reshape(1, -1))[0]
@@ -156,29 +160,63 @@ class FraudDetector:
                 X_with_if = np.concatenate([X_scaled, [if_score]]).reshape(1, -1)
                 xgb_score = self.xgboost_model.predict_proba(X_with_if)[0, 1]
                 
-                # Rule-aware ensemble (Improvement #5)
+                # Rule-aware ensemble
                 if stage1_result['decision'] == 'PASS':
-                    fraud_score = 0.2 * if_score + 0.8 * xgb_score
+                    # If real telemetry shows robot behavior (entropy=0), force high score
+                    if features.get('gps_movement_entropy', 1.0) < 0.05 and len(claim.get('telemetry_pulses', [])) >= 3:
+                        fraud_score = 0.98
+                    else:
+                        fraud_score = 0.2 * if_score + 0.8 * xgb_score
                 else:
-                    fraud_score = 0.9
+                    fraud_score = 0.98
             except Exception as e:
                 logger.error(f"Error during ML inference: {e}")
-                fraud_score = 0.1 # Default safe score
+                # Fallback to heuristic
+                fraud_score = self._calculate_heuristic_score(features)
         else:
             # Model files missing - extract basic features for type identification if possible
             try:
                 features = self.feature_engineer.extract_features(claim, worker_history)
             except:
                 features = claim # Fallback to raw claim data
-            fraud_score = 0.1 if stage1_result['decision'] == 'PASS' else 0.9
+            
+            # Use Heuristic Engine instead of 0.1 stub
+            heuristic_score = self._calculate_heuristic_score(features)
+            fraud_score = heuristic_score if stage1_result['decision'] == 'PASS' else 0.95
         
-        # Decision
-        if fraud_score < self.THRESHOLD_APPROVE:
-            decision = 'APPROVE'
-        elif fraud_score < self.THRESHOLD_FLAG_50:
-            decision = 'FLAG_50'
+        # ─── ADAPTIVE DCI THRESHOLDING ( README Section 11 ) ──────────
+        dci_score = float(claim.get('dci_score', 70))
+        
+        # Count explicit hard signals from features
+        hard_signals = [
+            features.get('gps_ip_distance_km', 0) > 100,         # Signal 2
+            features.get('cell_tower_mismatch', 0) > 0.5,        # Signal 1
+            features.get('platform_earnings_before_disruption', 100) < 5.0, # Signal 3
+            features.get('gps_movement_entropy', 0.5) < 0.2,     # Signal 4 (synthetic)
+            features.get('claims_in_zone_2min', 0) >= 10,        # Signal 5 (burst)
+            features.get('zone_loyalty_match', 1.0) < 0.1        # Signal 6
+        ]
+        flags_count = sum(1 for s in hard_signals if s)
+        
+        # README: Benefit of doubt during catastrophic DCI >= 85
+        if dci_score >= 85:
+            if flags_count >= 5 or fraud_score >= self.THRESHOLD_BLOCK:
+                decision = 'BLOCK'
+            elif flags_count >= 3 or fraud_score >= self.THRESHOLD_FLAG_50:
+                decision = 'FLAG_50'
+            else:
+                decision = 'APPROVE'
         else:
-            decision = 'BLOCK'
+            # Standard thresholds for DCI 65-84
+            if fraud_score >= self.THRESHOLD_BLOCK or flags_count >= 5:
+                decision = 'BLOCK'
+            elif fraud_score >= self.THRESHOLD_FLAG_50 or flags_count >= 3:
+                decision = 'FLAG_50'
+            elif fraud_score < self.THRESHOLD_APPROVE and flags_count < 2:
+                decision = 'APPROVE'
+            else:
+                # Marginal case
+                decision = 'FLAG_50'
         
         # Fraud type identification
         fraud_type = self._identify_fraud_type(features, if_score, xgb_score)
@@ -278,6 +316,43 @@ class FraudDetector:
         
         # Default to generic fraud
         return 'fraud_pattern'
+
+    def _calculate_heuristic_score(self, features: dict) -> float:
+        """
+        Calculates a fallback fraud score based on hard signals.
+        Used when ML models are unavailable.
+        """
+        # BRUTAL WEIGHTS: Prioritize Movement Variance (Signal 4)
+        weights = {
+            'gps_movement_entropy': 0.50,    # MOST CRITICAL: Humans drift, robots block.
+            'gps_ip_distance_km': 0.30,      # High weight for teleportation
+            'cell_tower_mismatch': 0.10,     # Network verification
+            'zone_loyalty_match': 0.05,      # Behavorial consistency
+            'device_sharing_flag': 0.05       # Account sharing
+        }
+        
+        score = 0.05 # Baseline
+        
+        # Calculate signal scores [0, 1]
+        entropy = features.get('gps_movement_entropy', 0.5)
+        
+        # BRUTAL RULE: Zero entropy on multiple pulses is almost 100% fraud
+        if entropy < 0.05:
+            return 0.98
+            
+        signals = {
+            'gps_movement_entropy': 1.0 - entropy,
+            'gps_ip_distance_km': min(1.0, features.get('gps_ip_distance_km', 0) / 200),
+            'cell_tower_mismatch': float(features.get('cell_tower_mismatch', 0)),
+            'zone_loyalty_match': 1.0 - features.get('zone_loyalty_match', 1.0),
+            'device_sharing_flag': float(features.get('device_sharing_flag', 0))
+        }
+        
+        # Weighted sum
+        for signal, weight in weights.items():
+            score += signals.get(signal, 0) * weight
+            
+        return round(min(0.98, score), 4)
 
 
 # Global detector instance

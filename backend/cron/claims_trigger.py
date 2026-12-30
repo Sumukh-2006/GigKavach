@@ -260,14 +260,23 @@ async def _send_whatsapp_alert(worker_id: str, claim_id: str, decision: str,
                 upi=upi,
                 ref=claim_id[:8].upper()
             )
-        elif decision == "REJECTED_FRAUD":
-            # For fraud, we use a generic warning or existing template
+        elif decision == "FLAG_50":
+            # UX Balance (Section 11 README): Use "signal condition" language
             return await notify_worker(
                 phone_number=phone,
-                message_key="upi_failed", # Re-using failure alert for context
+                message_key="payout_partial",
+                language=lang,
+                amount=payout_amount,
+                upi=upi
+            )
+        elif decision == "REJECTED_FRAUD":
+            # For confirmed fraud, we use a more serious tone but stay within boundaries
+            return await notify_worker(
+                phone_number=phone,
+                message_key="upi_failed", # Context: verification failed
                 language=lang,
                 amount=0,
-                upi="Account Flagged"
+                upi="Account Review"
             )
             
         return False
@@ -339,10 +348,12 @@ async def process_single_claim(claim: Dict[str, Any]) -> Dict[str, Any]:
             f"score={fraud_score:.3f} | type={fraud_type}"
         )
         
-        # ──── 3. Make Approval Decision ────
-        if is_fraud:
-            # Fraudulent claim → Reject
-            logger.warning(f"[CLAIM REJECTED] claim={claim_id} | reason=FRAUD_DETECTED")
+        # ──── 3. Make Process Decision ────
+        payout_action = fraud_result.get("payout_action", "100%")
+        
+        if fraud_decision == "BLOCK":
+            # Confirmed Fraud → Reject
+            logger.warning(f"[CLAIM REJECTED] claim={claim_id} | reason=FRAUD_BLOCK")
             
             _update_claim_status(
                 claim_id=claim_id,
@@ -364,11 +375,10 @@ async def process_single_claim(claim: Dict[str, Any]) -> Dict[str, Any]:
                 "claim_id": claim_id,
                 "worker_id": worker_id,
                 "status": "rejected",
-                "reason": "fraud_detected",
-                "fraud_score": fraud_score,
-                "fraud_type": fraud_type
+                "reason": "fraud_blocked",
+                "fraud_score": fraud_score
             }
-        
+            
         # ──── 4. Calculate Payout ────
         logger.debug(f"[PAYOUT CALC] claim={claim_id} | DCI={claim.get('dci_score', 0)}")
         
@@ -386,48 +396,52 @@ async def process_single_claim(claim: Dict[str, Any]) -> Dict[str, Any]:
             include_confidence=True
         )
         
-        payout_amount = payout_result.get("payout", 0.0)
+        full_payout_amount = payout_result.get("payout", 0.0)
         multiplier = payout_result.get("multiplier", 1.0)
-        confidence = payout_result.get("confidence", 0.0)
+        
+        # Apply Payout Action Split (README Section 11 Path B)
+        final_payout_amount = full_payout_amount
+        if payout_action == "50%_HOLD_48H":
+            final_payout_amount = full_payout_amount * 0.5
+            logger.info(f"[PARTIAL PAYOUT] claim={claim_id} | Applied 50% split due to soft flag")
         
         logger.info(
             f"[PAYOUT CALCULATED] claim={claim_id} | "
-            f"amount=₹{payout_amount:.0f} | multiplier={multiplier:.2f}x"
+            f"final=₹{final_payout_amount:.0f} (of ₹{full_payout_amount:.0f}) | mult={multiplier:.2f}x"
         )
         
         # ──── 5. Update Database ────
         _update_claim_status(
             claim_id=claim_id,
-            status="approved",
+            status="approved" if payout_action != "BLOCK" else "rejected",
             fraud_score=fraud_score,
             fraud_decision=fraud_decision,
-            payout_amount=payout_amount,
+            payout_amount=final_payout_amount,
             payout_multiplier=multiplier,
-            is_fraud=False
+            is_fraud=is_fraud
         )
         
         # ──── 6. Trigger Payment ────
-        if payout_amount > 0:
-            await _trigger_payment(claim_id, worker_id, payout_amount, multiplier)
+        if final_payout_amount > 0:
+            await _trigger_payment(claim_id, worker_id, final_payout_amount, multiplier)
         
         # ──── 7. Send Notifications ────
+        wa_decision = "APPROVED" if payout_action == "100%" else "FLAG_50"
         await _send_whatsapp_alert(
             worker_id=worker_id,
             claim_id=claim_id,
-            decision="APPROVED",
-            payout_amount=payout_amount,
+            decision=wa_decision,
+            payout_amount=final_payout_amount,
             fraud_score=fraud_score
         )
-        
-        logger.info(f"[CLAIM APPROVED] claim={claim_id} | payout=₹{payout_amount:.0f}")
         
         return {
             "claim_id": claim_id,
             "worker_id": worker_id,
             "status": "approved",
-            "payout_amount": payout_amount,
-            "fraud_score": fraud_score,
-            "multiplier": multiplier
+            "payout_action": payout_action,
+            "payout_amount": final_payout_amount,
+            "fraud_score": fraud_score
         }
         
     except Exception as e:

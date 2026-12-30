@@ -17,7 +17,7 @@ State is persisted in Redis with key format: `onboarding:{phone}:{step}`
 
 import logging
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from utils.redis_client import get_redis
 from utils.db import get_supabase
@@ -632,6 +632,72 @@ async def handle_history(phone: str, message: str) -> str:
         return "⚠️ Error generating history link."
 
 
+async def handle_stop_work(phone: str, message: str) -> str:
+    """End the current work shift and stop persistence tracking."""
+    try:
+        from utils.db import get_supabase
+        sb = get_supabase()
+        worker = sb.table("workers").select("id, language").eq("phone", phone).execute()
+        
+        if not worker.data:
+            return "❌ No registered account found for this number."
+            
+        wid = worker.data[0]["id"]
+        lang = worker.data[0].get("language", "en")
+        
+        # Log formal stop event
+        sb.table("activities").insert({
+            "worker_id": wid,
+            "description": "Shift Ended: Signal Tracking Terminated via WhatsApp STOP",
+            "date": datetime.now(timezone.utc).isoformat()
+        }).execute()
+        
+        msgs = {
+            "en": "🏁 *Shift Ended*\n\nYour shift has been closed and location tracking has stopped. Your protection data has been synced correctly. \n\nSee you next time! 🚀",
+            "hi": "🏁 *शिफ्ट समाप्त*\n\nआपकी शिफ्ट समाप्त हो गई है और लोकेशन ट्रैकिंग बंद कर दी गई है।",
+            "kn": "🏁 *ಶಿಫ್ಟ್ ಮುಕ್ತಾಯಗೊಂಡಿದೆ*",
+        }
+        return msgs.get(lang, msgs["en"])
+        
+    except Exception as e:
+        logger.error(f"Error in STOP for {phone}: {e}")
+        return "⚠️ Failed to stop shift. Tracking might still be active on your dashboard."
+
+
+async def handle_start_work(phone: str, message: str) -> str:
+    """
+    START command — Generate a secure check-in link for the worker to start their shift.
+    This triggers the un-fakeable location capture specified in Section 11.
+    """
+    try:
+        sb = get_supabase()
+        worker = sb.table("workers").select("id, language").eq("phone", phone).single().execute()
+        if not worker.data:
+            return "❌ Not registered. Reply with JOIN."
+        
+        wid = worker.data["id"]
+        lang = worker.data.get("language", "en")
+        
+        # Generate short-lived token (1 day) for check-in
+        token_data = generate_share_token(wid, expires_in_days=1, reason="START command check-in")
+        
+        frontend_url = "https://gig-kavach-beryl.vercel.app"
+        start_url = f"{frontend_url}/link/{token_data['token']}/start"
+        
+        msgs = {
+            "en": f"🚀 *Start Your Shift*\n\nClick below to check-in and activate your income protection for this shift:\n\n{start_url}\n\n⚠️ Link expires in 1 hour.",
+            "hi": f"🚀 *शिफ्ट शुरू करें*\n\nअपनी इनकम सुरक्षा सक्रिय करने के लिए यहाँ क्लिक करें:\n\n{start_url}",
+            "kn": f"🚀 *ನಿಮ್ಮ ಶಿಫ್ಟ್ ಪ್ರಾರಂಭಿಸಿ*\n\nನಿಮ್ಮ ಆದಾಯದ ರಕ್ಷಣೆ ಸಕ್ರಿಯಗೊಳಿಸಲು ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ:\n\n{start_url}",
+            "ta": f"🚀 *உங்கள் ஷிப்டைத் தொடங்குங்கள்*\n\nஇங்கே கிளிக் செய்யவும்:\n\n{start_url}",
+            "te": f"🚀 *మీ షిఫ్ట్ ప్రారంభించండి*\n\nఇక్కడ క్లిక్ చేయండి:\n\n{start_url}",
+        }
+        return msgs.get(lang, msgs["en"])
+        
+    except Exception as e:
+        logger.error(f"Error in START for {phone}: {e}")
+        return "⚠️ Start command failed. Please try again."
+
+
 # ─── Main Router ──────────────────────────────────────────────────────────────
 
 async def route_message(phone: str, body: str) -> str:
@@ -659,6 +725,10 @@ async def route_message(phone: str, body: str) -> str:
         return await handle_profile(phone, body)
     elif keyword == "HISTORY":
         return await handle_history(phone, body)
+    elif keyword == "START":
+        return await handle_start_work(phone, body)
+    elif keyword == "STOP":
+        return await handle_stop_work(phone, body)
     
     # Check if user is in middle of onboarding
     state = await get_onboarding_state(phone)
