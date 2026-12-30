@@ -156,3 +156,14 @@ async def test_mysql_picks_the_scheduler_when_redis_is_off(no_redis):
     await a.close()
     assert await b.lead()
     await b.close()
+
+
+async def test_a_job_for_an_unknown_queue_is_set_aside_and_the_rest_still_run(redis):
+    """One damaged row must never hold up everyone's payouts."""
+    await db.write("INSERT INTO outbox (topic, job, payload, available_at, created_at, updated_at) VALUES ('gone', 'old.job', '{}', :n, :n, :n)", n=clock.utcnow())
+    async with db.tx() as c:
+        await jobs.enqueue(c, "messages", "messages.deliver", {"message_id": 0})
+    assert await streams.relay() == 1
+    rows = {r["topic"]: r for r in await db.fetch("SELECT topic, status, last_error FROM outbox")}
+    assert rows["messages"]["status"] == "queued"
+    assert rows["gone"]["status"] == "dead" and "gone" in rows["gone"]["last_error"]

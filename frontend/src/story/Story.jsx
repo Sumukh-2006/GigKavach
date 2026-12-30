@@ -51,7 +51,7 @@ function Lens() {
   const box = useRef(null); const touched = useRef(false); const [at, setAt] = useState(50);
   /** Takes the middle of the lens as shares of the picture, and keeps the whole circle inside it. */
   const move = (fx, fy) => {
-    const el = box.current; const w = el.clientWidth; const h = el.clientHeight; const r = Math.min(Math.max(w * 0.18, 105), h * 0.44, w * 0.45);
+    const el = box.current; if (!el) return; /* the page can go between two frames */ const w = el.clientWidth; const h = el.clientHeight; const r = Math.min(Math.max(w * 0.18, 105), h * 0.44, w * 0.45);
     const x = clamp(fx * w, r + 6, w - r - 6); const y = clamp(fy * h, r + 6, h - r - 6);
     el.style.setProperty('--x', `${x}px`); el.style.setProperty('--y', `${y}px`); el.style.setProperty('--r', `${r}px`);
     el.querySelectorAll('.st-tag').forEach((t) => {

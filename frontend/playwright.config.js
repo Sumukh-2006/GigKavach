@@ -8,6 +8,7 @@ for (const line of readFileSync('../.env', 'utf8').split('\n')) {
 }
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'copy/**', // these change data; see playwright.copy.config.js
   outputDir: 'node_modules/.e2e',
   timeout: 60000,
   expect: { timeout: 15000 },

@@ -17,6 +17,8 @@ function Progress({ run, over }) {
         <div className="space-y-6">
           <ol className="route">{r.steps.map((s, i) => <li key={s.name} data-done={s.done || undefined}>{s.done ? <CheckCircle2 aria-label="done" className="text-green-600 dark:text-green-400" /> : i === now ? <Loader2 aria-label="waiting" className="animate-spin text-gigkavach-orange" /> : <Circle aria-label="waiting" className="text-gray-400" />}<span className={s.done ? 'font-semibold' : ''}>{s.name}</span></li>)}</ol>
           <div className="max-w-xl"><Facts rows={[['Simulated time', `${at(r.starts_at)} to ${at(r.ends_at)}`], ['Claims', r.claims], ['Checked for fraud', r.assessed], ['Sent to review', r.review], ['Blocked', r.blocked], ['Payouts paid', `${r.paid_count} of ${r.payouts}`], ['Amount paid', rupeesExact(r.paid_amount)], ['Workers messaged', r.messages]]} />
+            {over && r.claims === 0 && <p className="text-sm mt-3">Nobody working here was covered at that time, so there was nothing to pay. Try another area.</p>}
+            {r.failed > 0 && <p className="text-sm mt-3">{r.failed === 1 ? '1 payout' : `${r.failed} payouts`} didn’t go through. GigKavach tries again by itself, then holds the money until the worker sends a correct UPI ID.</p>}
             <p className="text-sm mt-3 flex flex-wrap gap-3">{[['/payouts', 'See the payouts'], ['/fraud', 'See the claims'], [`/heatmap?area=${r.pincode}`, 'See the area']].map(([to, text]) => <Link key={to} to={to} className="text-emerald-700 dark:text-emerald-400 hover:underline">{text}</Link>)}</p></div>
         </div>);
     }}</Loaded></Card>

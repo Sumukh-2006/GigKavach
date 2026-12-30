@@ -55,19 +55,18 @@ function FailedJobs({ admin }) {
   return <Card title="Failed jobs"><Loaded from={list} empty="None. A job lands here after five failed tries.">{(rows) => <BoardList up name="jobs" label="Failed jobs" items={rows} head={['Job', 'Problem', 'Tries', 'Last try', '']} card={(j) => ({ title: j.job, sub: j.last_error, foot: `Last try ${at(j.updated_at)}`, value: `${j.attempts} tries`, tone: 'bad', action: again(j) })} row={(j) => <tr key={j.id}><Cell>{j.job}</Cell><Cell className="max-w-sm break-words">{j.last_error}</Cell><Cell>{j.attempts}</Cell><Cell>{at(j.updated_at)}</Cell><Cell>{again(j)}</Cell></tr>} />}</Loaded></Card>;
 }
 
-function Activity() {
-  const list = useData('/activity');
+function Activity({ list }) {
   return <Card title="Recent admin activity"><Loaded from={list} empty="Nothing yet">{(rows) => <ul className="text-sm space-y-2 max-h-64 overflow-y-auto">{rows.map((r, i) => <li key={i}><span className="text-gray-500 dark:text-gray-400">{at(r.created_at)}</span> {r.action.replaceAll('_', ' ')} <span className="text-xs break-all">{r.detail}</span></li>)}</ul>}</Loaded></Card>;
 }
 
 export default function Settings() {
   const admin = useOutletContext().role === 'admin';
-  const settings = useData('/settings', { every: 1e8 });
+  const settings = useData('/settings', { every: 1e8 }); const activity = useData(admin ? '/activity' : null);
   return (
     <>
       <PageTitle title="Settings" text={admin ? 'Changes are saved in the database and used from the next check.' : 'Visitors can look but not change anything.'} figure={settings.data && { shape: 'ring', value: settings.data.trigger_score, fill: settings.data.trigger_score, label: 'Score that starts cover' }} />
-      <Loaded from={settings}>{(s) => <Rules saved={s} reload={settings.reload} admin={admin} />}</Loaded>
-      <Calendar admin={admin} /><FailedJobs admin={admin} />{admin && <Activity />}
+      <Loaded from={settings}>{(s) => <Rules saved={s} reload={() => { settings.reload(); activity.reload(); }} admin={admin} />}</Loaded>
+      <Calendar admin={admin} /><FailedJobs admin={admin} />{admin && <Activity list={activity} />}
     </>
   );
 }

@@ -88,7 +88,10 @@ function Phone({ phone, name, telegram, onJoined }) {
   useEffect(() => { end.current?.scrollTo(0, end.current.scrollHeight); }, [lastId, messages.length]);
 
   const post = (body) => staff.post('/chat/inbound', { phone, text: body, key: crypto.randomUUID() });
-  const send = async (body) => { if (!body.trim()) return; if (await run('send', () => post(body))) { setText(''); reload(); setTimeout(reload, 700); } };
+  // Messages go out one after another, so a command pressed while the last one is on its way isn't lost.
+  const line = useRef(Promise.resolve());
+  const send = (body) => (line.current = line.current.then(() => post(body)).then(() => { reload(); setTimeout(reload, 700); return true; }, (e) => { notify(e.message, 'error'); return false; }));
+  const submit = async (e) => { e.preventDefault(); const mine = text; if (!mine.trim()) return; setText(''); if (!await send(mine)) setText((now) => now || mine); };
   const signUp = () => run('join', async () => {
     for (const step of ['JOIN', '1', '1', '2', digits(12), `demo${phone.slice(-5)}@upi`, '560034', '2', 'PAY']) { await post(step); reload(); }
     onJoined();
@@ -102,7 +105,7 @@ function Phone({ phone, name, telegram, onJoined }) {
         <div className="bg-[#0f2d4a] text-white px-4 py-3 flex items-center gap-3"><div className="w-9 h-9 rounded-full bg-[#0a1a30] flex items-center justify-center"><Mark className="h-6" /></div><div><p className="text-sm font-semibold !text-white">GigKavach</p><p className="text-xs !text-white/80">{telegram ? `Telegram chat with ${name}` : `Chat simulator, as ${name}`}</p></div></div>
         {offline && <p className="bg-gray-800 !text-white text-xs px-4 py-1.5 flex items-center gap-2"><WifiOff className="w-3.5 h-3.5" />This phone is offline</p>}
         <div ref={end} className="flex-1 overflow-y-auto p-3 space-y-3" aria-live="polite"><Loaded from={chat} empty="Type JOIN to sign up, or HELP for commands." isEmpty={(d) => !d.messages.length}>{() => messages.map((m, i) => <Bubble key={m.id} m={m} path={`/chat/${phone}`} last={i === messages.length - 1} onSend={telegram ? null : send} />)}</Loaded></div>
-        {telegram ? <p className="p-3 text-xs text-center">This person uses Telegram on their own phone. Their chat is shown here, but only they can type.</p> : <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="p-2 flex gap-2 bg-[#eef4f6] dark:bg-[#0f2d4a]"><input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Type a message" className="flex-1 min-w-0 px-4 py-2 rounded-full text-sm bg-white dark:!bg-[#17293f] focus:outline-none focus:ring-2 focus:ring-gigkavach-go" /><button type="submit" aria-label="Send" disabled={Boolean(busy)} className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center disabled:opacity-50"><Send className="w-4 h-4" /></button></form>}
+        {telegram ? <p className="p-3 text-xs text-center">This person uses Telegram on their own phone. Their chat is shown here, but only they can type.</p> : <form onSubmit={submit} className="p-2 flex gap-2 bg-[#eef4f6] dark:bg-[#0f2d4a]"><input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Type a message" className="flex-1 min-w-0 px-4 py-2 rounded-full text-sm bg-white dark:!bg-[#17293f] focus:outline-none focus:ring-2 focus:ring-gigkavach-go" /><button type="submit" aria-label="Send" disabled={busy === 'join'} className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center disabled:opacity-50"><Send className="w-4 h-4" /></button></form>}
       </div>
       <div className="space-y-6">
         {!telegram && <Card title="Quick commands"><div className="flex flex-wrap gap-2">{COMMANDS.map((c) => <button key={c} type="button" className="filter-chip inactive !py-1.5" onClick={() => send(c)}>{c}</button>)}</div></Card>}

@@ -191,6 +191,28 @@ async def test_simulated_storm_runs_end_to_end(api, data):
     assert s["finished"] and s["claims"] >= 3
 
 
+async def test_cities_stay_in_the_same_order_after_saving(api, data):
+    before = (await api.get("/settings", headers=data)).json()["city_baseline"]
+    after = (await api.put("/settings", headers=data, json=dict(city_baseline=dict(Delhi=960)))).json()["city_baseline"]
+    assert list(after) == list(before) and after["Delhi"] == 960 and after["Mumbai"] == before["Mumbai"]
+
+
+async def test_a_demo_ends_when_a_payout_fails_and_when_nobody_is_covered(api, data):
+    async def play():
+        run = (await api.post("/demo/storm", headers=data, json=dict(pincode="560034", kind="storm", hours=2))).json()["id"]
+        await jobs.drain()
+        await db.write("UPDATE outbox SET available_at = :n WHERE job = 'demo.close' AND status = 'pending'", n=clock.utcnow())
+        await jobs.drain()
+        return (await api.get(f"/demo/storm/{run}", headers=data)).json()
+
+    await db.write("UPDATE workers SET upi_id = 'broken@fail' LIMIT 1000")
+    s = await play()
+    assert s["finished"] and s["claims"] > 0 and s["paid_count"] == 0 and s["failed"] == s["payouts"] > 0
+    await db.write("UPDATE policies SET status = 'expired' LIMIT 100000")
+    s = await play()
+    assert s["finished"] and s["claims"] == s["payouts"] == s["failed"] == 0
+
+
 async def test_one_area_can_have_many_storms_in_a_demo(api, data):
     """Seven afternoons, then the mornings and evenings of the same days, and each one still pays."""
     from datetime import datetime, time, timedelta

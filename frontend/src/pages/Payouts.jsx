@@ -6,7 +6,7 @@ import { Odometer } from '../components/common/Odometer';
 import { BoardList } from '../components/common/BoardList';
 import { Badge, Button, Cell, Input, Loaded, PageTitle, Pager, Simulated, Tabs } from '../components/common/ui';
 import { useToast } from '../context/live';
-import { useAction, useData } from '../hooks/useData';
+import { useAction, useData, useLastPage } from '../hooks/useData';
 import { at, CAUSES, PAYOUT, rupees, rupeesExact, titled } from '../utils/format';
 import { Inspector } from './payouts/Inspector';
 import { Lifecycle } from './payouts/Lifecycle';
@@ -36,10 +36,10 @@ function Row({ p, i, near, setNear, onOpen, again }) {
 
 export default function Payouts() {
   const [params, setParams] = useSearchParams(); const [from, setFrom] = useState(null); const [near, setNear] = useState(null); const user = useOutletContext();
-  const status = params.get('status') || '', q = params.get('q') || '', page = Number(params.get('page')) || 1, open = params.get('open');
+  const status = params.get('status') || '', q = params.get('q') || '', page = Math.min(10000, Math.max(1, Math.trunc(params.get('page')) || 1)), open = params.get('open');
   const go = (next) => setParams(Object.fromEntries(Object.entries({ status, q, page: 1, ...next }).filter(([, v]) => v && v !== 1)));
   const query = `${status && `&status=${status}`}${q && `&q=${encodeURIComponent(q)}`}`;
-  const list = useData(`/payouts?page=${page}&size=20${query}`, { on: ['payouts'] });
+  const list = useData(`/payouts?page=${page}&size=20${query}`, { on: ['payouts'] }); const moving = useLastPage(list.data, (n) => go({ page: n }));
   const [busy, run] = useAction(useToast());
   const retry = async (id) => { if (await run(id, () => staff.post(`/payouts/${id}/retry`), 'Payout queued')) list.reload(); };
   const show = (p, rect) => { setFrom({ item: p, rect }); setParams((now) => { const next = new URLSearchParams(now); next.set('open', p.id); return next; }); };
@@ -54,7 +54,7 @@ export default function Payouts() {
       <section className="card p-5" aria-label="All payouts">
         <div className="flex flex-wrap justify-between gap-3 mb-4"><Tabs value={status} onChange={(v) => go({ status: v })} options={TABS} />
           <form onSubmit={(e) => { e.preventDefault(); go({ q: new FormData(e.target).get('q').trim() }); }}><Input key={q} name="q" defaultValue={q} aria-label="Search payouts" placeholder="Worker or reference, then Enter" className="sm:!w-72" /></form></div>
-        <Loaded from={list} empty="No payouts here" isEmpty={(d) => !d.items.length}>{(d) => (
+        <Loaded from={list} empty="No payouts here" isEmpty={(d) => !d.items.length && !moving}>{(d) => (
           <>
             <BoardList key={d.page + query} name="payouts" label="Payouts" items={d.items} head={HEAD} row={(p, i) => <Row key={p.id} p={p} i={i} near={near?.id} setNear={setNear} onOpen={show} again={again} />}
               card={(p) => ({ title: p.worker, sub: `${CAUSES[p.cause]}, ${p.area}`, tags: <><Badge kind={PAYOUT[p.status][1]}>{PAYOUT[p.status][0]}</Badge><Simulated when={p.is_simulated} /></>, foot: <>{at(p.paid_at || p.created_at)}{p.part === 'balance' && <><br />second half</>}</>, value: rupeesExact(p.amount), tone: TONE[PAYOUT[p.status][1]], onOpen: (rect) => show(p, rect), action: user.role === 'admin' && CAN_RETRY.includes(p.status) ? (tab) => again(p, tab) : undefined })} />

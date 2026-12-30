@@ -51,7 +51,7 @@ function Chart({ all, unit, from, to, setRange, bars, lit }) {
         </g>
       </svg>
       <div ref={plot} className="money-plot" style={{ left: LEFT, right: RIGHT, bottom: BOTTOM }} role="slider" tabIndex={0} aria-label={upper(unit.one)} aria-valuemin={from + 1} aria-valuemax={to + 1} aria-valuenow={(active ?? to) + 1} aria-valuetext={said || `Use the arrow keys to read each ${unit.one}`}
-        onKeyDown={keys} onBlur={() => setAt(null)} onPointerLeave={() => !drag && setAt(null)} onPointerMove={(e) => { const i = near(e); setAt(i); if (drag) setDrag([drag[0], i]); }}
+        onKeyDown={keys} onBlur={() => setAt(null)} onPointerLeave={(e) => e.pointerType === 'mouse' && !drag && setAt(null)} onPointerMove={(e) => { const i = near(e); setAt(i); if (drag) setDrag([drag[0], i]); }}
         onPointerDown={(e) => { const i = near(e); setAt(i); if (e.pointerType === 'mouse' && e.button === 0 && to - from > 1) { e.currentTarget.setPointerCapture(e.pointerId); setDrag([i, i]); } }} onPointerUp={drop} onPointerCancel={() => setDrag(null)} />
       {pick && <div className="money-tip" aria-hidden="true" data-left={px(spot(pick)) > w / 2 || undefined} style={{ '--x': `${LEFT + px(spot(pick))}px` }}><b>{unit.name(pick)}</b>{KINDS.map(([key, label]) => <span key={key}><i className={`swatch-${key}`} />{label}<strong>{rupees(pick[key])}</strong></span>)}{pick.count != null && <small>{number(pick.count)} payouts</small>}</div>}
     </div>

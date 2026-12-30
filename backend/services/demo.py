@@ -120,15 +120,17 @@ async def progress(run_id: str) -> dict | None:
     n = await db.one("SELECT COUNT(DISTINCT c.id) AS claims, COUNT(DISTINCT IF(c.status = 'open', NULL, c.id)) AS assessed, "
                      "COUNT(DISTINCT IF(c.status = 'review', c.id, NULL)) AS review, COUNT(DISTINCT IF(c.status = 'blocked', c.id, NULL)) AS blocked, "
                      "COUNT(DISTINCT p.id) AS payouts, COUNT(DISTINCT IF(p.status = 'paid', p.id, NULL)) AS paid_count, "
+                     "COUNT(DISTINCT IF(p.status IN ('retrying','on_hold','lapsed'), p.id, NULL)) AS failed, "
                      "COALESCE(SUM(IF(p.status = 'paid', p.amount, 0)), 0) AS paid_amount "
                      "FROM claims c LEFT JOIN payouts p ON p.claim_id = c.id WHERE c.event_id = :e", e=run["event_id"])
     told = await db.scalar("SELECT COUNT(*) FROM messages m WHERE m.dedupe_key IN (SELECT CONCAT('paid:', p.id) FROM payouts p JOIN claims c "
                            "ON c.id = p.claim_id WHERE c.event_id = :e) AND m.status <> 'queued'", e=run["event_id"])
     ended = run["steps_done"] == 2
     assessed = ended and n["assessed"] == n["claims"]
-    paid = assessed and n["paid_count"] == n["payouts"]
-    steps = [("Disruption detected", run["steps_done"] >= 1), ("Claims created", run["steps_done"] >= 1 and n["claims"] > 0), ("Disruption over", ended),
-             ("Fraud checks finished", assessed and n["claims"] > 0), ("Payouts sent", paid and n["claims"] > 0), ("Workers told", paid and told >= n["paid_count"] > 0)]
+    # A payout that failed is tried again for up to two days, and an area can have nobody covered. Neither may keep the run open.
+    paid = assessed and n["paid_count"] + n["failed"] == n["payouts"]
+    steps = [("Disruption detected", run["steps_done"] >= 1), ("Claims created", run["steps_done"] >= 1 and n["claims"] > 0 or ended), ("Disruption over", ended),
+             ("Fraud checks finished", assessed), ("Payouts sent", paid), ("Workers told", paid and told >= n["paid_count"])]
     return dict(id=run["id"], pincode=run["pincode"], kind=run["kind"], starts_at=clock.iso(run["starts_at"]), ends_at=clock.iso(run["ends_at"]),
                 **n, messages=told, steps=[dict(name=a, done=bool(b)) for a, b in steps], finished=all(b for _, b in steps))
 

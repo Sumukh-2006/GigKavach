@@ -31,6 +31,12 @@ async def relay(limit: int = 200) -> int:
         ready = await db.rows(c, "SELECT id, topic FROM outbox WHERE status = 'pending' AND available_at <= :n "
                                  "AND (locked_until IS NULL OR locked_until <= :n) "
                                  "ORDER BY id LIMIT :l FOR UPDATE SKIP LOCKED", n=clock.utcnow(), l=limit)
+        # A job for a queue that doesn't exist would fail here every time and hold up all the others, so it goes to the failed list.
+        lost = [j for j in ready if j["topic"] not in STREAMS]
+        if lost:
+            await db.run_many(c, "UPDATE outbox SET status = 'dead', last_error = :e, updated_at = :n WHERE id = :i",
+                              [dict(i=j["id"], e=f"There is no queue called {j['topic']}", n=clock.utcnow()) for j in lost])
+            ready = [j for j in ready if j["topic"] in STREAMS]
         if not ready:
             return 0
 

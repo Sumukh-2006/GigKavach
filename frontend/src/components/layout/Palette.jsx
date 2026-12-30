@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MapPin, Moon, MousePointer2, PanelLeft, Search, Sun, User, Wallet } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../../hooks/useData';
 import { setDark, useDark } from '../../hooks/useDark';
@@ -65,7 +66,8 @@ export function Palette({ onFold }) {
   return (
     <>
       <button type="button" className="palette-open" onClick={show} aria-label="Search or jump to" aria-keyshortcuts="Meta+K Control+K"><Search aria-hidden /><span>Search or jump to</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
-      <AnimatePresence>{open && <m.div className="palette-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} onPointerDown={(e) => e.target === e.currentTarget && close()}><Box onClose={close} onFold={onFold} /></m.div>}</AnimatePresence>
+      {/* The top bar sits below an open panel, so the box stands outside it. */}
+      {createPortal(<AnimatePresence>{open && <m.div className="palette-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} onPointerDown={(e) => e.target === e.currentTarget && close()}><Box onClose={close} onFold={onFold} /></m.div>}</AnimatePresence>, document.body)}
     </>
   );
 }

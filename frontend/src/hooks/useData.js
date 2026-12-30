@@ -62,3 +62,10 @@ export function useAction(notify) {
   };
   return [busy, run];
 }
+
+/** A page can empty itself, by deciding the last claim on it, or be gone from an old link. Then the last page that exists is shown. */
+export function useLastPage(data, onPage) {
+  const last = data && !data.items.length && data.total > 0 && data.page > 1 ? Math.ceil(data.total / data.size) : null; const go = useRef(onPage);
+  useEffect(() => { go.current = onPage; }); useEffect(() => { if (last) go.current(last); }, [last]);
+  return Boolean(last);
+}

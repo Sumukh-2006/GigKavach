@@ -4,7 +4,7 @@ import { staff } from '../api/client';
 import { BoardList } from '../components/common/BoardList';
 import { Badge, Button, Card, Cell, Facts, Loaded, PageTitle, Pager, Simulated, Stat, Stats, Tabs } from '../components/common/ui';
 import { useToast } from '../context/live';
-import { useAction, useData } from '../hooks/useData';
+import { useAction, useData, useLastPage } from '../hooks/useData';
 import { at, CAUSES, CLAIM, number, rupeesExact, titled } from '../utils/format';
 
 const TABS = [['review', 'To review'], ['blocked', 'Blocked'], ['approved', 'Approved'], ['appeals', 'Appeals'], ['phones', 'Phone changes']];
@@ -31,9 +31,9 @@ const Cases = ({ items, reload }) => (
 
 function Claims({ status }) {
   const [page, setPage] = useState(1);
-  const list = useData(`/claims?page=${page}&size=20&status=${status}`, { on: ['claims'] });
+  const list = useData(`/claims?page=${page}&size=20&status=${status}`, { on: ['claims'] }); const moving = useLastPage(list.data, setPage);
   return (
-    <Loaded from={list} empty={status === 'review' ? 'Nothing is waiting for review' : 'No claims here'} isEmpty={(d) => !d.items.length}>{(d) => (
+    <Loaded from={list} empty={status === 'review' ? 'Nothing is waiting for review' : 'No claims here'} isEmpty={(d) => !d.items.length && !moving}>{(d) => (
       <>
         <BoardList name={status === 'review' ? 'cases' : 'claims'} label="Claims" items={d.items} board={status === 'review' ? (items) => <Cases items={items} reload={list.reload} /> : undefined} head={['Worker', 'Event', 'Amount', 'Fraud score', 'Why', status === 'review' ? 'Decide by' : 'Checked', '']}
           card={(c) => ({ title: c.worker, sub: `${CAUSES[c.cause]}, ${c.area}`, note: c.reasons.join('. ') || null, tags: <><Badge kind={CLAIM[c.status][1]}>{CLAIM[c.status][0]}</Badge><Simulated when={c.is_simulated} /></>, foot: c.fraud_score == null ? 'No fraud score' : `Fraud score ${Math.round(c.fraud_score * 100)}%${c.fraud_source === 'rules' ? ', rules only' : ''}`, value: rupeesExact(c.amount), tone: { success: 'good', danger: 'bad' }[CLAIM[c.status][1]] })} row={(c) => (

@@ -176,6 +176,12 @@ test('with the server off, payouts and analytics still show the recording, and n
   await expect(page.getByText(/isn't in the recording/)).toHaveCount(0); expect(errors).toEqual([]);
 });
 
+test('leaving the story for any page never leaves an animation behind', async ({ page }) => {
+  await page.goto('/'); await page.evaluate(() => localStorage.clear()); const problems = []; page.on('pageerror', (e) => problems.push(e.message));
+  for (let i = 0; i < 9; i += 1) { await page.goto('/'); await page.waitForSelector('.story[data-ready]'); await page.waitForTimeout(80 + i * 7); await page.locator('.st-tile').nth(i).evaluate((el) => el.click()); await page.waitForURL(/login/); await page.waitForTimeout(120); }
+  expect(problems).toEqual([]);
+});
+
 test('the pictures of the pages can never be old copies', async ({ page }) => {
   await page.goto('/'); await page.waitForSelector('.story[data-ready]'); const all = await page.locator('.st-tile img').evaluateAll((els) => [...new Set(els.map((el) => el.src))]); expect(all).toHaveLength(9);
   for (const src of all) { expect(src).toMatch(/\/assets\/\w+-[\w-]{8}\.webp$/); const r = await page.request.get(src); expect(r.headers()['content-type']).toBe('image/webp'); } // a new picture gets a new name
@@ -239,6 +245,7 @@ test('Ravi’s afternoon moves sideways with a sideways swipe, and up and down g
   for (let i = 0; i < 5; i++) await page.mouse.wheel(60, 4); await expect.poll(x).toBeGreaterThan(270); expect(await y()).toBe(y0); await pause(); const x1 = await x();
   for (let i = 0; i < 3; i++) await page.mouse.wheel(-60, -4); await expect.poll(x).toBeLessThan(x1 - 150); expect(await y()).toBe(y0); await pause(); const x2 = await x();
   for (let i = 0; i < 9; i++) await page.mouse.wheel(4, 120); await expect(now).toContainText('The checks'); expect(Math.abs((await x()) - x2)).toBeLessThan(2); // down leaves, and nothing slides sideways
+  for (const [rest, slant] of [[900, 5], [900, -5], [900, 0], [2000, 8]]) { await come(); const from = await y(); await page.mouse.wheel(40, 2); await page.waitForTimeout(rest); for (let i = 0; i < 4; i++) await page.mouse.wheel(slant, 60); await expect.poll(y, `${rest} ms after a sideways swipe, slanted ${slant}`).toBeGreaterThan(from + 200); } await come(); await page.mouse.wheel(-160, 0); await expect.poll(async () => Math.abs((await x()) - x2)).toBeLessThan(2); await pause();
   await come(); await pause(); for (let i = 0; i < 9; i++) await page.mouse.wheel(0, -120); await expect(now).toContainText('When cover starts');
   await come(); await page.mouse.down(); await page.mouse.move(340, 370, { steps: 6 }); await page.mouse.up(); await expect.poll(async () => Math.abs((await x()) - x2 - 300)).toBeLessThan(12); expect(await y()).toBe(y0); // a mouse can drag it
   const times = page.getByRole('group', { name: 'Moments of the afternoon' }); await times.getByRole('button', { name: 'Seconds later' }).click(); await expect(page.getByRole('heading', { name: 'The money arrives' })).toBeInViewport({ ratio: 1 }); await expect(times.getByRole('button', { name: 'Seconds later' })).toHaveAttribute('aria-current', 'step');
@@ -430,6 +437,13 @@ test('the city buttons never cover its heading, at any width', async ({ page }) 
     const pick = await page.locator('.city-pick').boundingBox();
     expect(pick.x >= heading || pick.y >= words.y + words.height, `at ${width}`).toBe(true);
   }
+});
+
+test('on a phone a tap on the money chart shows that day, and the ends of the period can be dragged', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); await signIn(page); await page.goto('/analytics');
+  const plot = page.getByRole('slider', { name: 'Week', exact: true }); await plot.scrollIntoViewIfNeeded(); await page.waitForTimeout(900); const box = await plot.boundingBox(); await page.touchscreen.tap(box.x + box.width * 0.4, box.y + 60); const tip = page.locator('.money-tip'); await expect(tip).toBeVisible(); await page.waitForTimeout(500); await expect(tip).toContainText(/Week of .*Premiums₹[\d,]+Payouts₹[\d,]+/); const first = await tip.locator('b').textContent();
+  await page.touchscreen.tap(box.x + box.width * 0.9, box.y + 60); await expect(tip.locator('b')).not.toHaveText(first);
+  expect(await page.locator('.range-end').first().evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
 });
 
 test('analytics shows the API numbers, zooms, morphs and opens in full without a sideways scrollbar', async ({ page }) => {
