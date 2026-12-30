@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -148,4 +148,48 @@ test('every page shows the same symbol, and so does the browser tab', async () =
     expect(marks(), path).toContain(outline); page.unmount();
   }
   expect(document.body.textContent).not.toMatch(/\bGK\b/);
+});
+
+test('the flow moves only when the server reports something, and says what it was', async () => {
+  open('/dashboard');
+  const log = await screen.findByRole('log', { name: 'What just happened' });
+  expect(log).toHaveTextContent(/nothing yet/i);
+  await waitFor(() => expect(EventSource.all).toHaveLength(1));
+  act(() => { EventSource.all[0].onopen(); EventSource.all[0].onmessage({ data: '{"type":"dci","pincode":"560034","score":72}' }); EventSource.all[0].onmessage({ data: '{"type":"payouts","payout_id":"p1","status":"paid"}' }); });
+  await waitFor(() => expect(log).toHaveTextContent('Koramangala scored 72'));
+  expect(log).toHaveTextContent('A payout was paid');
+  expect(within(log).getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('one dot per worker, taken from the plans the API reports', async () => {
+  open('/dashboard');
+  const dots = await screen.findByRole('img', { name: '100 on Shield Basic, 87 on Shield Pro, 3 without cover' });
+  expect(dots.querySelectorAll('i')).toHaveLength(190);
+});
+
+test('the command palette opens from the keyboard, finds pages and people, and gives focus back', async () => {
+  open('/dashboard');
+  await screen.findByText('187');
+  const opener = screen.getByRole('button', { name: /search or jump/i }); opener.focus();
+  await userEvent.keyboard('{Control>}k{/Control}');
+  const box = await screen.findByRole('combobox');
+  expect(box).toHaveFocus();
+  await userEvent.type(box, 'kavya');
+  expect(await screen.findByRole('option', { name: /Kavya Sharma/ })).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+  expect(opener).toHaveFocus();
+  await userEvent.keyboard('{Control>}k{/Control}');
+  await userEvent.type(await screen.findByRole('combobox'), 'payo{Enter}');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Payouts' })).toBeInTheDocument();
+});
+
+test('the menu folds to icons that keep their names, and stays folded', async () => {
+  const page = open('/dashboard');
+  await screen.findByText('187');
+  await userEvent.click(screen.getByRole('button', { name: 'Fold the menu' }));
+  expect(screen.getByRole('button', { name: 'Unfold the menu' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Claims & fraud' })).toBeInTheDocument();
+  page.unmount(); open('/dashboard');
+  expect(await screen.findByRole('button', { name: 'Unfold the menu' })).toBeInTheDocument();
 });

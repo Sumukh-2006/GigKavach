@@ -1,12 +1,13 @@
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { MoneyBars } from '../components/common/charts';
-import { Badge, Card, Cell, Facts, Loaded, PageTitle, Simulated, Stat, Stats, Table } from '../components/common/ui';
+import { Badge, Card, Cell, Facts, Loaded, PageTitle, Simulated, Table } from '../components/common/ui';
 import { useData } from '../hooks/useData';
-import { at, day, number, PAYOUT, rupees, rupeesExact, severity } from '../utils/format';
+import { at, number, PAYOUT, rupeesExact, severity } from '../utils/format';
+import { CityNow } from './dashboard/CityNow';
+import { Flow } from './dashboard/Flow';
+import { Covered, Money, Paid, Ratio, Speed } from './dashboard/tiles';
 
 const Ok = ({ ok, children }) => <Badge kind={ok ? 'success' : 'danger'}>{children || (ok ? 'Working' : 'Down')}</Badge>;
-const seconds = (s) => (s == null ? '–' : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 
 function Health() {
   const health = useData('/health/detail', { every: 15000 });
@@ -34,17 +35,15 @@ export default function Dashboard() {
         const todo = [[d.in_review, 'claims to review', '/fraud'], [d.open_appeals, 'open appeals', '/fraud?tab=appeals'], [d.on_hold, 'payouts on hold', '/payouts?status=on_hold']].filter(([n]) => n);
         return (
           <>
-            <Stats>
-              <Stat label="Disruptions now" value={d.open_events} kind={d.open_events ? 'bad' : 'good'} />
-              <Stat label="Paid out today" value={rupees(d.today.payouts)} note={`${d.today.count} payouts`} />
-              <Stat label="Payouts ÷ premiums" value={`${month.loss_ratio}%`} note={`${rupees(month.payouts)} of ${rupees(month.premiums)}, 28 days`} kind={month.loss_ratio_high ? 'warn' : 'good'} />
-              <Stat label="Average time to pay" value={seconds(month.average_seconds)} note="From approval, 28 days" />
-            </Stats>
-            {(month.loss_ratio_high || todo.length > 0) && <Card title="Needs attention"><div className="flex flex-wrap items-center gap-3 text-sm">
+            {(month.loss_ratio_high || todo.length > 0) && <section className="attention" aria-label="Needs attention">
               {month.loss_ratio_high && <p role="alert" className="notice"><AlertTriangle className="w-5 h-5 shrink-0" aria-hidden />Payouts were {month.loss_ratio}% of premiums over 28 days, above the {month.loss_ratio_alert}% limit.</p>}
-              {todo.map(([n, text, to]) => <Link key={to} to={to} className="notice hover:underline"><b>{n}</b> {text}</Link>)}
-            </div></Card>}
-            <Card title="Premiums and payouts, last 28 days"><MoneyBars data={d.trend} x="day" label={day} money={rupees} /></Card>
+              {todo.map(([n, text, to]) => <Link key={to} to={to} className="notice hover:underline"><b>{number(n)}</b> {text}</Link>)}
+            </section>}
+            <div className="bento">
+              <CityNow zones={zones} open={d.open_events} /><Paid d={d} /><Ratio month={month} />
+              <Flow d={d} zones={zones.data} />
+              <Covered /><Speed seconds={month.average_seconds} /><Money trend={d.trend} />
+            </div>
           </>);
       }}</Loaded>
       <div className="grid lg:grid-cols-3 gap-6">

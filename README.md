@@ -37,6 +37,8 @@ When heavy rain, extreme heat or gridlock hits, delivery workers lose income and
 
 The home page tells one rainy afternoon as you scroll: rain becomes words, then a score, then a rider's day, then a payment. It is about 13 KB of code with no 3D library, and it has plain versions for people who prefer less motion or whose browser has no WebGL.
 
+The dashboard shows a 3D city with one building for each registered worker, coloured by the area's score. Rings spread, rain falls and dots move only when the server reports a check, a disruption or a payout. The 3D library loads on this page only, and browsers without WebGL get a list of areas instead.
+
 <img src="docs/assets/preview-website.png" width="100%" alt="Eight moments from the story page, from a stormy night to a clear morning">
 
 ## Inside the app

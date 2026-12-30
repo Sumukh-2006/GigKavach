@@ -11,7 +11,7 @@ vi.mock('leaflet', () => {
 // Newer Node versions define an empty localStorage that hides the test browser's.
 for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(globalThis, name, { value: globalThis.jsdom.window[name], configurable: true });
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-globalThis.matchMedia = () => ({ matches: true }); // less motion, so no waiting for animations
+globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); // less motion, so no waiting for animations
 globalThis.EventSource = class { static all = []; constructor(url) { this.url = url; globalThis.EventSource.all.push(this); } addEventListener() {} close() { this.closed = true; } };
 // Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here.
 AbortSignal.timeout = () => undefined;

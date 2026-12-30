@@ -49,9 +49,10 @@ export function Sky({ children }) {
       if (!e.scene) return;
       const point = (ev) => { const r = canvas.current.getBoundingClientRect(); if (ev.clientY < r.bottom) e.scene.point(ev.clientX - r.left, ev.clientY - r.top); };
       const seen = new IntersectionObserver(([x]) => e.scene.run(x.isIntersecting)); seen.observe(canvas.current);
-      const sized = new ResizeObserver(() => e.scene.resize()); sized.observe(canvas.current);
+      let settle; const sized = new ResizeObserver(() => { clearTimeout(settle); settle = setTimeout(() => e.scene.resize(), 90); }); // folding the menu changes the width many times
+      sized.observe(canvas.current);
       window.addEventListener('pointermove', point, { passive: true });
-      stop = () => { seen.disconnect(); sized.disconnect(); window.removeEventListener('pointermove', point); e.scene.destroy(); };
+      stop = () => { clearTimeout(settle); seen.disconnect(); sized.disconnect(); window.removeEventListener('pointermove', point); e.scene.destroy(); };
       setLive(true); e.wake();
     }).catch(() => {});
     return () => { gone = true; cancelAnimationFrame(e.raf); e.raf = 1; stop(); };
@@ -71,7 +72,7 @@ export function Sky({ children }) {
   const title = spec?.title;
   useEffect(() => {
     if (!title) return undefined;
-    const fit = () => { if (!title.isConnected) return; frame.current.style.height = `${Math.round(title.getBoundingClientRect().bottom - frame.current.getBoundingClientRect().top + OVERLAP)}px`; engine.current.scene?.resize(); };
+    const fit = () => { if (!title.isConnected) return; frame.current.style.height = `${Math.round(title.getBoundingClientRect().bottom - frame.current.getBoundingClientRect().top + OVERLAP)}px`; };
     const watch = new ResizeObserver(fit); watch.observe(title); watch.observe(title.parentElement); fit();
     return () => watch.disconnect();
   }, [title]);

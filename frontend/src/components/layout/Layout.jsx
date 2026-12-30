@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { staff } from '../../api/client';
 import { recording } from '../../api/recorded';
@@ -10,10 +11,15 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { Sky } from './Sky';
 
+const features = () => import('./motionFeatures').then((f) => f.default);
+/** Lights the panel under the pointer. One listener for the whole page; the light itself is plain CSS. */
+const spotlight = (e) => { const el = e.pointerType === 'mouse' && e.target.closest?.('.card, .rail, .tile'); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`); };
 const Banner = ({ children, kind }) => <div role="status" className={`relative px-6 py-2 text-sm text-white ${kind === 'warn' ? 'bg-amber-700' : 'bg-blue-700'}`}>{children}</div>;
 
 export function Layout() {
   const [menu, setMenu] = useState(false);
+  const [folded, setFolded] = useState(() => localStorage.getItem('gk.menu') === 'folded');
+  const fold = () => { localStorage.setItem('gk.menu', folded ? 'open' : 'folded'); setFolded(!folded); };
   const session = useSession(staff);
   const readOnly = useReadOnly();
   const go = useNavigate();
@@ -23,17 +29,17 @@ export function Layout() {
   if (!user) return <Navigate to="/login" replace />;
   const leave = async () => { if (recorded) recording.stop(); else await staff.logout(); go('/login'); };
   return (
-    <LiveProvider>
+    <LiveProvider><LazyMotion features={features} strict><MotionConfig reducedMotion="user">
       <div className="app flex min-h-screen">
-        <Sidebar user={user} isOpen={menu} onClose={() => setMenu(false)} onLogout={leave} />
+        <Sidebar user={user} isOpen={menu} folded={folded} onFold={fold} onClose={() => setMenu(false)} onLogout={leave} />
         <div className="relative flex-1 min-w-0"><Sky>
-          <Header onMenu={() => setMenu(true)} />
+          <Header onMenu={() => setMenu(true)} onFold={fold} />
           {recorded && <Banner>Recorded run from {at(recording.recordedAt())}. The live server is off, so nothing here can be changed.</Banner>}
           {readOnly && <Banner kind="warn">The main database is unavailable. You are seeing the standby copy, and changes are paused.</Banner>}
-          <main className="relative max-w-7xl mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></div></main>
+          <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></div></main>
         </Sky>
         </div>
       </div>
-    </LiveProvider>
+    </MotionConfig></LazyMotion></LiveProvider>
   );
 }

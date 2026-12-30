@@ -3,12 +3,21 @@ import { expect, test } from '@playwright/test';
 const SHOTS = process.env.SHOTS;
 const shot = (page, name, fullPage = true) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }) : null);
 
+/** Signs in through the page once per test process, then reuses that session: the server allows few logins a minute. */
+const sessions = {};
 async function signIn(page, who = 'admin') {
-  await page.goto('/login');
-  await page.getByLabel('Email address').fill(`${who}@gigkavach.local`);
-  await page.getByLabel('Password').fill(process.env[`${who.toUpperCase()}_PASSWORD`]);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  if (sessions[who]) {
+    await page.goto('/login');
+    await page.evaluate((s) => localStorage.setItem('gk.staff', s), sessions[who]);
+    await page.goto('/dashboard');
+  } else {
+    await page.goto('/login');
+    await page.getByLabel('Email address').fill(`${who}@gigkavach.local`);
+    await page.getByLabel('Password').fill(process.env[`${who.toUpperCase()}_PASSWORD`]);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
   await expect(page.getByText('Workers covered now')).toBeVisible();
+  sessions[who] ??= await page.evaluate(() => localStorage.getItem('gk.staff'));
 }
 
 /** Fails the test if the page logs an error or a request fails. */
@@ -319,8 +328,7 @@ test('claims to review stack up, and a payout can be followed step by step', asy
   await signIn(page); await page.goto('/fraud');
   await expect(page.locator('.case').or(page.getByText('Nothing is waiting for review')).first()).toBeVisible();
   if (await page.locator('.case').count() > 3) {
-    await page.getByRole('button', { name: 'Use dark colours' }).click(); // the cards stay light, so their words must stay dark
-    await expect(page.locator('html.dark')).toBeAttached(); await page.waitForTimeout(400);
+    await expect(page.locator('html.dark')).toBeAttached(); // the cards stay light, so their words must stay dark
     await expect.poll(() => page.getByRole('button', { name: 'Reject' }).first().evaluate((el) => getComputedStyle(el).color)).toBe('rgb(12, 37, 64)');
     await page.locator('.case').nth(3).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 60));
     const tops = await page.locator('.case').evaluateAll((all) => all.slice(0, 3).map((el) => el.getBoundingClientRect().top));
@@ -330,4 +338,52 @@ test('claims to review stack up, and a payout can be followed step by step', asy
   const trip = page.getByRole('group', { name: 'The payout, step by step' }); await expect(trip.locator('[data-now]')).toHaveCount(1);
   const first = await trip.locator('[data-now]').textContent(); await page.getByRole('button', { name: 'Next step' }).click();
   await expect.poll(() => trip.locator('[data-now]').textContent()).not.toBe(first);
+});
+
+test('the command centre shows exactly what the API returned', async ({ page }) => {
+  const problems = watch(page); const got = {};
+  page.on('response', async (r) => { const key = r.url().split('/api/v1/')[1]; if (['dashboard', 'zones', 'analytics?weeks=4'].includes(key) && r.ok()) got[key] = await r.json().catch(() => got[key]); });
+  await signIn(page);
+  await expect(page.locator('.city-now[data-live]')).toBeVisible();
+  const d = () => got.dashboard; const rupees = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+  await expect.poll(() => page.locator('[data-kpi="paid"] .kpi-value').textContent()).toBe(rupees(d().today.payouts));
+  await expect.poll(() => page.locator('[data-kpi="ratio"] .kpi-value').textContent()).toBe(`${d().last_28_days.loss_ratio}%`);
+  await expect(page.locator('[data-kpi="covered"] .dots i[data-plan]')).toHaveCount(got['analytics?weeks=4'].plans.reduce((n, p) => n + p.workers, 0));
+  await expect(page.locator('.flow-step').first()).toContainText(String(got.zones.length));
+  expect(problems).toEqual([]);
+});
+
+test('the city can be explored by keyboard, and an area opens its details', async ({ page }) => {
+  await signIn(page); await expect(page.locator('.city-now[data-live]')).toBeVisible();
+  await page.getByRole('group', { name: 'Look at' }).getByRole('button', { name: 'Chennai' }).press('Enter');
+  const area = page.locator('.city-now').getByRole('link', { name: /Adyar/ }); await expect(area).toBeVisible();
+  await area.press('Enter'); await page.waitForURL('**/heatmap?area=600020'); await expect(page.getByRole('dialog', { name: /Adyar/ })).toBeVisible();
+});
+
+test('without WebGL the city is a list of areas, and the page still works', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await signIn(page); await expect(page.locator('.city-now').getByRole('link')).toHaveCount(await page.evaluate(async () => (await (await fetch('/api/v1/zones', { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()).length)); await expect(page.locator('.city-now').getByRole('link', { name: /Koramangala/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the app opens dark, and a choice of light colours is kept', async ({ page }) => {
+  await signIn(page); await expect(page.locator('html.dark')).toBeAttached();
+  await page.getByRole('button', { name: 'Use light colours' }).click(); await page.reload(); await expect(page.getByText('Workers covered now')).toBeVisible(); await expect(page.locator('html.dark')).toHaveCount(0);
+});
+
+test('the money chart changes its period without a new request', async ({ page }) => {
+  await signIn(page); const chart = page.locator('[data-kpi="money"]'); await chart.scrollIntoViewIfNeeded();
+  await chart.getByRole('button', { name: 'Show table' }).click(); const all = await chart.getByRole('row').count();
+  await chart.getByRole('button', { name: '7 days' }).click(); await expect.poll(() => chart.getByRole('row').count()).toBeLessThan(all);
+});
+
+test('the city buttons never cover its heading, at any width', async ({ page }) => {
+  await signIn(page);
+  for (const width of [390, 800, 1040, 1180, 1300, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const words = await page.locator('.city-words').boundingBox(); const heading = await page.locator('.city-words h2').evaluate((h) => { const r = document.createRange(); r.selectNodeContents(h); return r.getBoundingClientRect().right; });
+    const pick = await page.locator('.city-pick').boundingBox();
+    expect(pick.x >= heading || pick.y >= words.y + words.height, `at ${width}`).toBe(true);
+  }
 });

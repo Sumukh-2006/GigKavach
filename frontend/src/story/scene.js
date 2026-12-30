@@ -5,7 +5,7 @@
  */
 const BACK = `#version 300 es
 precision highp float;
-uniform vec2 uRes, uPtr; uniform float uTime, uRain, uAlert, uDay, uSplit, uTouch;
+uniform vec2 uRes, uPtr, uLook; uniform float uTime, uRain, uAlert, uDay, uSplit, uTouch;
 out vec4 color;
 float hash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -18,15 +18,18 @@ vec3 city(vec2 uv) {
   vec3 morning = mix(vec3(.99, .93, .84), vec3(.80, .90, .95), smoothstep(.15, .8, uv.y));
   vec3 c = mix(night, morning, uDay);
   for (int i = 0; i < 2; i++) {
-    float f = float(i), k = 5. + f * 4., x = uv.x * wide + f * .37;
+    float f = float(i), k = 5. + f * 4., x = uv.x * wide + f * .37 + uLook.x * (.012 + f * .03);
     float top = block(x, k, .24 - f * .06, .56 - f * .2, 7. + f * 13.);
-    float in_ = smoothstep(.004, -.004, uv.y - top);
+    float in_ = smoothstep(.004, -.004, uv.y + uLook.y * (.006 + f * .014) - top);
     vec3 wall = mix(mix(vec3(.075, .14, .235), vec3(.04, .085, .155), f), mix(vec3(.70, .81, .86), vec3(.58, .72, .79), f), uDay);
     vec2 cell = vec2(fract(x * k) * 6., uv.y * 46.), id = floor(cell) + floor(x * k) * 31. + f * 77.;
     vec2 r = hash2(id); vec2 q = fract(cell);
     float win = step(.25, q.x) * step(q.x, .75) * step(.3, q.y) * step(q.y, .7) * step(.62, r.x) * step(.6, cell.x) * step(cell.x, 5.4);
     wall += win * mix(vec3(.85, .55, .25) * (.35 + .5 * r.y), vec3(.10, .09, .06), uDay) * (1. - .25 * f);
     c = mix(c, wall, in_);
+    // Mist lies between the rows of buildings, thicker in the rain.
+    float mist = .5 + .5 * sin(uv.x * wide * 2.3 + uTime * .05 + f * 2.) * sin(uv.x * wide * 5.1 - uTime * .03);
+    c = mix(c, night * 1.25, (1. - uDay) * (1. - f) * smoothstep(.34, .06, uv.y) * mist * (.28 + .3 * uRain));
   }
   // Street lights and traffic, out of focus.
   for (int i = 0; i < 9; i++) {
@@ -164,7 +167,7 @@ export function createScene(canvas, { still = false, drops, dot } = {}) {
   let count = Math.min(window.innerWidth, window.innerHeight) < 700 ? 7000 : drops ?? 16000;
   let quality = 0.6; let w = 1; let h = 1; let dpr = 1; let raf = 0; let shown = ''; let cache = {}; let last = 0; let slow = 0; let frames = 0; let awake = true; const custom = {};
   const state = { from: 'rain', to: 'rain', mix: 0, rain: 1, alert: 0, day: 0, split: 0, warm: 0 };
-  const pointer = { x: -999, y: -999, touch: 0 };
+  const pointer = { x: -999, y: -999, touch: 0 }; const look = { x: 0, y: 0, toX: 0, toY: 0 };
 
   const buffer = (data) => { const it = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, it); if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return it; };
   const next = rand(11); const seeds = buffer(new Float32Array(count * 4).map(() => next())); const from = buffer(); const to = buffer();
@@ -190,9 +193,9 @@ export function createScene(canvas, { still = false, drops, dot } = {}) {
       gl.bindBuffer(gl.ARRAY_BUFFER, from); gl.bufferData(gl.ARRAY_BUFFER, shape(state.from), gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, to); gl.bufferData(gl.ARRAY_BUFFER, shape(state.to), gl.DYNAMIC_DRAW); shown = `${state.from}>${state.to}`;
     }
-    pointer.touch *= 0.965;
+    pointer.touch *= 0.965; look.x += (look.toX - look.x) * 0.06; look.y += (look.toY - look.y) * 0.06;
     gl.bindFramebuffer(gl.FRAMEBUFFER, small); gl.viewport(0, 0, sw, sh); gl.disable(gl.BLEND); gl.useProgram(back); gl.bindVertexArray(backArray);
-    gl.uniform2f(b.uRes, sw, sh); gl.uniform2f(b.uPtr, pointer.x / w, 1 - pointer.y / h); gl.uniform1f(b.uTime, t); gl.uniform1f(b.uTouch, pointer.touch);
+    gl.uniform2f(b.uRes, sw, sh); gl.uniform2f(b.uPtr, pointer.x / w, 1 - pointer.y / h); gl.uniform1f(b.uTime, t); gl.uniform2f(b.uLook, look.x, look.y); gl.uniform1f(b.uTouch, pointer.touch);
     gl.uniform1f(b.uRain, state.rain); gl.uniform1f(b.uAlert, state.alert); gl.uniform1f(b.uDay, state.day); gl.uniform1f(b.uSplit, state.split);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, small); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -222,7 +225,7 @@ export function createScene(canvas, { still = false, drops, dot } = {}) {
   canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', restore);
   return {
     set(changes) { Object.assign(state, changes); if (still) wake(); },
-    point(x, y) { if (!still) { pointer.touch = Math.min(1, pointer.touch + Math.hypot(x - pointer.x, y - pointer.y) / 260); } pointer.x = x; pointer.y = y; },
+    point(x, y) { if (!still) { pointer.touch = Math.min(1, pointer.touch + Math.hypot(x - pointer.x, y - pointer.y) / 260); } pointer.x = x; pointer.y = y; if (!still) { look.toX = (x / w) * 2 - 1; look.toY = (y / h) * 2 - 1; } },
     /** Adds a shape of the page's own. Only the last few are kept, since numbers change all day. */
     define(name, draw) { custom[name] = draw; delete cache[name]; const names = Object.keys(custom); for (const old of names.slice(0, -6)) if (old !== state.from && old !== state.to) { delete custom[old]; delete cache[old]; } },
     resize() { if (canvas.clientWidth !== w || canvas.clientHeight !== h) resize(); },

@@ -18,5 +18,7 @@ export const server = setupServer(
   http.post(API + '/live/ticket', () => HttpResponse.json({ ticket: 't1' })),
   json('/auth/me', { id: '1', role: 'admin', name: 'Asha' }),
   json('/health', { status: 'ok' }), json('/health/detail', health), json('/dashboard', dashboard), json('/zones', [zone]), json('/notifications', []),
+  json('/settings', { trigger_score: 65, loss_ratio_alert: 80, city_baseline: {}, plans: [] }), json('/analytics', { weeks: [], causes: [], cities: [], plans: [{ name: 'Shield Basic', workers: 100 }, { name: 'Shield Pro', workers: 87 }] }),
+  json('/workers', { total: 190, page: 1, size: 20, items: [] }), json('/search', { workers: [{ id: 'w1', name: 'Kavya Sharma', phone: '+91******0084', area: 'Indiranagar', city: 'Bengaluru' }], zones: [], payouts: [] }),
   json('/payouts', { total: 1, page: 1, size: 20, items: [payout], by_status: { on_hold: { count: 1, amount: 277.66 } } }),
 );

@@ -4,7 +4,7 @@ import { useDark } from '../../hooks/useDark';
 import { Button } from './ui';
 
 // Checked for colour-blind separation and contrast on both backgrounds.
-const inks = (dark) => (dark ? { blue: '#3987e5', orange: '#d95926', text: '#cbd5e1', grid: '#2f3f5c', surface: '#1A2942' } : { blue: '#2a78d6', orange: '#eb6834', text: '#4b5563', grid: '#e5e7eb', surface: '#ffffff' });
+const inks = (dark) => (dark ? { blue: '#3987e5', orange: '#d95926', text: '#cbd5e1', grid: '#213650', surface: '#0c1c31' } : { blue: '#2a78d6', orange: '#eb6834', text: '#4b5563', grid: '#e5e7eb', surface: '#ffffff' });
 
 /** A chart that can also be read as a table. */
 function Frame({ height, head, rows, children }) {
@@ -14,7 +14,7 @@ function Frame({ height, head, rows, children }) {
       {table ? (
         <div className="overflow-auto" style={{ maxHeight: height }}><table className="w-full text-sm"><thead><tr>{head.map((h) => <th key={h} className="text-left py-1 pr-3 text-xs text-gray-500 dark:text-gray-400">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="py-1 pr-3">{c}</td>)}</tr>)}</tbody></table></div>
-      ) : <div style={{ height }}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div>}
+      ) : <div style={{ height }}><ResponsiveContainer width="100%" height="100%" debounce={80}>{children}</ResponsiveContainer></div>}
       <div className="text-right mt-1"><Button variant="outline" small className="!px-2 !py-0.5 !text-xs" onClick={() => setTable(!table)}>{table ? 'Show chart' : 'Show table'}</Button></div>
     </div>
   );
@@ -23,8 +23,9 @@ const tip = (c) => ({ contentStyle: { background: c.surface, border: `1px solid 
 const axis = (c) => ({ tick: { fill: c.text, fontSize: 11 }, tickLine: false, axisLine: false });
 
 /** Premiums and payouts side by side: the same two colours everywhere. */
-export function MoneyBars({ data, x, label, money, height = 260 }) {
+export function MoneyBars({ data, x, label, money, height = 260, animated = false }) {
   const c = inks(useDark());
+  const grow = { isAnimationActive: animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, animationDuration: 420, animationEasing: 'ease-out' };
   return (
     <Frame height={height} head={['Date', 'Premiums', 'Payouts']} rows={data.map((d) => [label(d[x]), money(d.premiums), money(d.payouts)])}>
       <BarChart data={data} barGap={2} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
@@ -33,8 +34,8 @@ export function MoneyBars({ data, x, label, money, height = 260 }) {
         <YAxis tickFormatter={money} width={62} {...axis(c)} />
         <Tooltip formatter={money} labelFormatter={label} cursor={{ fill: c.grid, opacity: 0.4 }} {...tip(c)} />
         <Legend iconType="circle" iconSize={8} formatter={(v) => <span style={{ color: c.text, fontSize: 12 }}>{v}</span>} />
-        <Bar name="Premiums" dataKey="premiums" fill={c.blue} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-        <Bar name="Payouts" dataKey="payouts" fill={c.orange} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar name="Premiums" dataKey="premiums" fill={c.blue} radius={[4, 4, 0, 0]} maxBarSize={18} {...grow} />
+        <Bar name="Payouts" dataKey="payouts" fill={c.orange} radius={[4, 4, 0, 0]} maxBarSize={18} {...grow} />
       </BarChart>
     </Frame>
   );
