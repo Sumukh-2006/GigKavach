@@ -76,7 +76,7 @@ test('a held payout can be sent again, and only by an admin', async () => {
   expect(sent).toBe(1);
   page.unmount();
   open('/payouts', 'demo');
-  expect(await screen.findByText(payout.worker)).toBeInTheDocument();
+  expect((await screen.findAllByText(payout.worker)).length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: /send again/i })).not.toBeInTheDocument();
 });
 

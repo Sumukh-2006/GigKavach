@@ -4,6 +4,7 @@ import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { staff } from '../api/client';
 import { DragBoard } from '../components/common/DragBoard';
 import { Foil } from '../components/common/Foil';
+import { BoardList } from '../components/common/BoardList';
 import { ClaimList, EarningsBars } from '../components/common/records';
 import { Badge, Button, Card, Cell, Drawer, Facts, Input, Loaded, PageTitle, Pager, Select, Table, ViewSwitch } from '../components/common/ui';
 import { useToast } from '../context/live';
@@ -35,7 +36,7 @@ function WorkerDetail({ id, onClose }) {
         <Facts rows={[['Phone', w.phone], ['UPI ID', w.upi], ['Platform', titled(w.platform)], ['Shift', SHIFTS[w.shift]], ['Language', LANGUAGES[w.language]], ['Areas', w.areas.map((a) => `${a.area} (${a.pincode})`).join(', ')], ['Joined', date(w.joined)], ['Trust score', `${w.gig_score} of 100`], ['Usual daily earnings', rupees(w.baseline)], ['Total paid', `${rupees(w.total_paid)} over ${w.claims} claims`],
           ['Cover', w.policy ? `${w.policy.name}, ${w.policy.started ? `until ${date(w.policy.covers_until)}` : `starts ${date(w.policy.covers_from)}`}` : 'None']]} />
         <div><h3 className="text-sm mb-2">Earnings, last 7 days</h3><EarningsBars data={w.earnings} /></div>
-        <div><h3 className="text-sm mb-2">This week&apos;s prices</h3><Table head={['Plan', 'Covers', 'Usual', 'Discount', 'Price']}>{w.quotes.map((q) => <tr key={q.plan}><Cell>{q.name}</Cell><Cell>{q.coverage_pct}%</Cell><Cell>{rupees(q.base_price)}</Cell><Cell>{q.discount_pct}%</Cell><Cell className="font-semibold">{rupees(q.price)}</Cell></tr>)}</Table></div>
+        <div><h3 className="text-sm mb-2">This week&apos;s prices</h3><BoardList name="prices" label="Prices" items={w.quotes} id={(q) => q.plan} head={['Plan', 'Covers', 'Usual', 'Discount', 'Price']} card={(q) => ({ title: q.name, sub: `Covers ${q.coverage_pct}%`, foot: `Usual ${rupees(q.base_price)}, ${q.discount_pct}% off`, value: rupees(q.price), tone: q.plan })} row={(q) => <tr key={q.plan}><Cell>{q.name}</Cell><Cell>{q.coverage_pct}%</Cell><Cell>{rupees(q.base_price)}</Cell><Cell>{q.discount_pct}%</Cell><Cell className="font-semibold">{rupees(q.price)}</Cell></tr>} /></div>
         <div><h3 className="text-sm mb-2">Claims</h3><ClaimList claims={w.history} /></div>
       </div>)}</Loaded></Drawer>
   );

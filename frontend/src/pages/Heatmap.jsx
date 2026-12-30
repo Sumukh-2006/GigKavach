@@ -3,8 +3,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSearchParams } from 'react-router-dom';
 import { ScoreLine } from '../components/common/charts';
+import { BoardList } from '../components/common/BoardList';
 import { RiskLens } from '../components/common/RiskLens';
-import { Badge, Card, Cell, Drawer, Facts, Loaded, PageTitle, Simulated, Table, ViewSwitch } from '../components/common/ui';
+import { Badge, Card, Cell, Drawer, Facts, Loaded, PageTitle, Simulated, ViewSwitch } from '../components/common/ui';
 import { useData } from '../hooks/useData';
 import { useView } from '../hooks/useView';
 import { at, CAUSES, number, severity } from '../utils/format';
@@ -55,7 +56,7 @@ function ZoneDetail({ pincode, onClose }) {
         <Facts rows={[z.detail.weather && ['Rain and temperature', `${z.detail.weather.rain} mm/h, ${z.detail.weather.temp}°C (${z.detail.weather.source})`], z.detail.aqi && ['Air quality index', `${z.detail.aqi.aqi} (${z.detail.aqi.source})`], z.detail.official && ['Official alert', z.detail.official], ['Registered workers', number(z.workers)]]} />
         {z.detail.social?.headlines?.length > 0 && <div className="text-sm"><h3 className="text-sm mb-1">Headlines counted</h3><ul className="list-disc pl-5">{z.detail.social.headlines.map((h) => <li key={h}>{h}</li>)}</ul></div>}
         <div><h3 className="text-sm mb-2">Score, last 7 days</h3>{z.history.length ? <ScoreLine data={z.history} label={at} trigger={settings.data?.trigger_score ?? 65} /> : <p className="text-sm">No checks yet.</p>}</div>
-        <div><h3 className="text-sm mb-2">Past disruptions</h3><Loaded from={{ data: z.events }} empty="None recorded">{(events) => <Table head={['Started', 'Cause', 'Peak', '']}>{events.map((e) => <tr key={e.id}><Cell>{at(e.started_at)}</Cell><Cell>{CAUSES[e.cause]}</Cell><Cell>{e.peak_score}</Cell><Cell>{e.excluded_reason ? <Badge>Not covered</Badge> : <Simulated when={e.is_simulated} />}</Cell></tr>)}</Table>}</Loaded></div>
+        <div><h3 className="text-sm mb-2">Past disruptions</h3><Loaded from={{ data: z.events }} empty="None recorded">{(events) => <BoardList name="disruptions" label="Past disruptions" items={events} head={['Started', 'Cause', 'Peak', '']} card={(e) => ({ title: CAUSES[e.cause], sub: at(e.started_at), tags: e.excluded_reason ? <Badge>Not covered</Badge> : e.is_simulated ? <Simulated when /> : null, foot: 'Peak score', value: e.peak_score, tone: 'info' })} row={(e) => <tr key={e.id}><Cell>{at(e.started_at)}</Cell><Cell>{CAUSES[e.cause]}</Cell><Cell>{e.peak_score}</Cell><Cell>{e.excluded_reason ? <Badge>Not covered</Badge> : <Simulated when={e.is_simulated} />}</Cell></tr>} />}</Loaded></div>
       </div>)}</Loaded></Drawer>
   );
 }
@@ -72,8 +73,9 @@ export default function Heatmap() {
       <Loaded from={zones} empty="No areas set up">{(list) => (
         <>
           <Card><ZoneMap zones={list} onPick={pick} /><div className="flex flex-wrap gap-4 mt-3 text-xs">{[20, 50, 70, 90].map((s) => <span key={s} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: severity(s)[1] }} />{severity(s)[0]}</span>)}<span>A bigger circle means more workers.</span></div></Card>
-          <Card title="All areas"><Table head={['Area', 'City', 'Score', 'Workers', 'Checked', '']}>{list.map((z) => (
-            <tr key={z.pincode}><Cell><button type="button" onClick={() => pick(z.pincode)} className="text-emerald-700 dark:text-emerald-400 hover:underline">{z.area}</button> <span className="text-xs text-gray-500 dark:text-gray-400">{z.pincode}</span></Cell><Cell>{z.city}</Cell><Cell><Badge kind={severity(z.score)[2]}>{z.score ?? '–'} {severity(z.score)[0]}</Badge></Cell><Cell>{z.workers}</Cell><Cell className="whitespace-nowrap">{at(z.checked_at)}</Cell><Cell><Simulated when={z.simulated} /></Cell></tr>))}</Table></Card>
+          <Card title="All areas"><BoardList up name="areas" label="All areas" items={list} id={(z) => z.pincode} head={['Area', 'City', 'Score', 'Workers', 'Checked', '']}
+            card={(z) => ({ title: z.area, sub: `${z.city}, ${z.pincode}`, tags: <><Badge kind={severity(z.score)[2]}>{severity(z.score)[0]}</Badge><Simulated when={z.simulated} /></>, foot: <>{number(z.workers)} workers<br />{at(z.checked_at)}</>, value: z.score ?? '–', tone: { success: 'good', warning: 'warn', danger: 'bad' }[severity(z.score)[2]], onOpen: () => pick(z.pincode) })} row={(z) => (
+            <tr key={z.pincode}><Cell><button type="button" onClick={() => pick(z.pincode)} className="text-emerald-700 dark:text-emerald-400 hover:underline">{z.area}</button> <span className="text-xs text-gray-500 dark:text-gray-400">{z.pincode}</span></Cell><Cell>{z.city}</Cell><Cell><Badge kind={severity(z.score)[2]}>{z.score ?? '–'} {severity(z.score)[0]}</Badge></Cell><Cell>{z.workers}</Cell><Cell className="whitespace-nowrap">{at(z.checked_at)}</Cell><Cell><Simulated when={z.simulated} /></Cell></tr>)} /></Card>
         </>)}</Loaded>
       {params.get('area') && <ZoneDetail pincode={params.get('area')} onClose={() => setParams({})} />}
     </>

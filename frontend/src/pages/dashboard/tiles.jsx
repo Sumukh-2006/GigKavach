@@ -1,24 +1,19 @@
 import { useMemo, useState } from 'react';
-import { MoneyBars } from '../../components/common/charts';
 import { Count } from '../../components/common/Count';
+import { MoneyPanel } from '../../components/common/MoneyPanel';
+import { everyStep } from '../../components/common/series';
 import { Loaded, ViewSwitch } from '../../components/common/ui';
 import { useData } from '../../hooks/useData';
-import { date, day, number, rupees } from '../../utils/format';
+import { date, number, rupees } from '../../utils/format';
 
-const DAY = 864e5;
-/** The API leaves out days on which nothing happened, so they are put back as zero. */
-function everyDay(trend) {
-  if (!trend.length) return []; const by = new Map(trend.map((t) => [t.day, t])); const out = []; const last = Date.parse(trend.at(-1).day);
-  for (let t = Date.parse(trend[0].day); t <= last; t += DAY) { const key = new Date(t).toISOString().slice(0, 10); out.push(by.get(key) || { day: key, premiums: 0, payouts: 0 }); }
-  return out;
-}
+const daily = (trend) => everyStep(trend.map((t) => ({ at: t.day, premiums: t.premiums, payouts: t.payouts })), 1);
 
 export function Paid({ d }) {
-  const days = useMemo(() => everyDay(d.trend), [d.trend]); const [at, setAt] = useState(null);
+  const days = useMemo(() => daily(d.trend), [d.trend]); const [at, setAt] = useState(null);
   const top = Math.max(1, ...days.map((t) => t.payouts)); const x = (i) => (days.length > 1 ? (i / (days.length - 1)) * 100 : 50); const y = (v) => 38 - (v / top) * 34;
   const line = days.map((t, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(t.payouts).toFixed(2)}`).join(''); const pick = days[at];
   return (
-    <section className="tile" data-kpi="paid"><h2>Paid out today</h2><Count className="kpi-value" value={d.today.payouts} format={rupees} /><p>{pick ? `${date(pick.day)}: ${rupees(pick.payouts)} paid` : `${number(d.today.count)} payouts today. Below, the last 28 days.`}</p>
+    <section className="tile" data-kpi="paid"><h2>Paid out today</h2><Count className="kpi-value" value={d.today.payouts} format={rupees} /><p>{pick ? `${date(pick.at)}: ${rupees(pick.payouts)} paid` : `${number(d.today.count)} payouts today. Below, the last 28 days.`}</p>
       {days.length > 1 && <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(Math.min(days.length - 1, Math.max(0, Math.round(((e.clientX - r.left) / r.width) * (days.length - 1))))); }} onPointerLeave={() => setAt(null)}>
         <path className="spark-area" d={`${line}L100 40L0 40Z`} /><path className="spark-line" d={line} />{pick && <path className="spark-at" d={`M${x(at)} 0V40`} />}</svg>}
     </section>
@@ -61,6 +56,6 @@ export function Covered() {
 
 const PERIODS = [['28', '28 days'], ['14', '14 days'], ['7', '7 days']];
 export function Money({ trend }) {
-  const [days, setDays] = useState('28'); const all = useMemo(() => everyDay(trend), [trend]);
-  return <section className="tile" data-kpi="money"><div className="tile-top"><h2>Premiums and payouts</h2><ViewSwitch label="Period" value={days} onChange={setDays} options={PERIODS} /></div><MoneyBars data={all.slice(-Number(days))} x="day" label={day} money={rupees} height={340} animated /></section>;
+  const [days, setDays] = useState('28'); const rows = useMemo(() => daily(trend).slice(-Number(days)), [trend, days]);
+  return <MoneyPanel title="Premiums and payouts" name="dashboard-money" by="day" kpi="money" period={days} rows={rows} extra={<ViewSwitch label="Period" value={days} onChange={setDays} options={PERIODS} />} />;
 }

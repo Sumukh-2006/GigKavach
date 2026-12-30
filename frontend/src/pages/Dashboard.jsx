@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, Card, Cell, Facts, Loaded, PageTitle, Simulated, Table } from '../components/common/ui';
+import { BoardList } from '../components/common/BoardList';
+import { Badge, Card, Cell, Facts, Loaded, PageTitle, Simulated } from '../components/common/ui';
 import { useData } from '../hooks/useData';
 import { at, number, PAYOUT, rupeesExact, severity } from '../utils/format';
 import { CityNow } from './dashboard/CityNow';
@@ -47,9 +48,10 @@ export default function Dashboard() {
           </>);
       }}</Loaded>
       <div className="grid lg:grid-cols-3 gap-6">
-        <Card title="Latest payouts" className="lg:col-span-2" extra={<Link to="/payouts" className="text-sm text-emerald-700 dark:text-emerald-400 hover:underline">See all</Link>}>
-          <Loaded from={payouts} empty="No payouts yet" isEmpty={(d) => !d.items.length}>{(d) => <Table head={['Worker', 'Area', 'Amount', 'Status', 'Time']}>{d.items.slice(0, 7).map((p) => (
-            <tr key={p.id}><Cell>{p.worker}</Cell><Cell>{p.area}</Cell><Cell>{rupeesExact(p.amount)}</Cell><Cell><div className="flex gap-1"><Badge kind={PAYOUT[p.status][1]}>{PAYOUT[p.status][0]}</Badge><Simulated when={p.is_simulated} /></div></Cell><Cell className="whitespace-nowrap">{at(p.paid_at || p.created_at)}</Cell></tr>))}</Table>}</Loaded>
+        <Card title="Latest payouts" className="lg:col-span-2">
+          <Loaded from={payouts} empty="No payouts yet" isEmpty={(d) => !d.items.length}>{(d) => <BoardList up extra={<Link to="/payouts" className="text-sm text-emerald-700 dark:text-emerald-400 hover:underline">See all</Link>} name="latest" label="Latest payouts" items={d.items.slice(0, 8)} head={['Worker', 'Area', 'Amount', 'Status', 'Time']}
+            card={(p) => ({ title: p.worker, sub: p.area, tags: <><Badge kind={PAYOUT[p.status][1]}>{PAYOUT[p.status][0]}</Badge><Simulated when={p.is_simulated} /></>, foot: at(p.paid_at || p.created_at), value: rupeesExact(p.amount), tone: p.status === 'paid' ? 'good' : 'warn', to: `/payouts?open=${p.id}` })} row={(p) => (
+            <tr key={p.id}><Cell>{p.worker}</Cell><Cell>{p.area}</Cell><Cell>{rupeesExact(p.amount)}</Cell><Cell><div className="flex gap-1"><Badge kind={PAYOUT[p.status][1]}>{PAYOUT[p.status][0]}</Badge><Simulated when={p.is_simulated} /></div></Cell><Cell className="whitespace-nowrap">{at(p.paid_at || p.created_at)}</Cell></tr>)} />}</Loaded>
         </Card>
         <div className="space-y-6">
           <Card title="Highest scores now"><Loaded from={zones} empty="No areas set up">{(list) => <ul className="space-y-2 text-sm">{list.slice(0, 5).map((z) => <li key={z.pincode}><Link to={`/heatmap?area=${z.pincode}`} className="flex justify-between gap-2 hover:underline"><span>{z.area}, {z.city}</span><Badge kind={severity(z.score)[2]}>{z.score ?? '–'} {severity(z.score)[0]}</Badge></Link></li>)}</ul>}</Loaded></Card>

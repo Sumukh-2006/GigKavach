@@ -74,11 +74,12 @@ test('a new worker joins in chat, a storm hits, and the same amount shows everyw
   await shot(page, 'chat-paid');
 
   await page.goto(`/payouts?q=${phone.slice(-4)}`);
+  await page.getByRole('region', { name: 'All payouts' }).getByRole('button', { name: 'Table' }).click();
   const row = page.getByRole('row').filter({ hasText: `Worker ${phone.slice(-4)}` });
   await expect(row).toHaveCount(1);
   expect(Number((await row.textContent()).match(/₹([\d,]+\.\d\d)/)[1].replace(/,/g, ''))).toBeCloseTo(Number(amount), 1);
   await row.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByText('Status changes')).toBeVisible();
+  await expect(page.getByText('Payment history')).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -158,6 +159,18 @@ test('with the server off, the recorded storm still plays', async ({ page }) => 
     await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   }
+});
+
+test('with the server off, payouts and analytics still show the recording, and nothing can be sent', async ({ page }) => {
+  await page.route('**/api/v1/**', (r) => r.abort()); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/login'); await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await page.getByRole('link', { name: 'Payouts', exact: true }).first().click();
+  const cells = page.getByRole('group', { name: 'Latest payouts, newest first' }).getByRole('button'); await expect(cells).toHaveCount(20);
+  for (const n of [0, 19]) { await cells.nth(n).click(); await expect(page.getByRole('list', { name: 'Status changes' }).getByRole('listitem').first()).toBeVisible(); await expect(page.getByRole('button', { name: 'Send again' })).toHaveCount(0); await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0); }
+  for (const name of ['Paid', 'On hold', 'Lapsed', 'All']) { await page.getByRole('tab', { name, exact: true }).click(); await expect(page.getByText(/isn't in the recording/)).toHaveCount(0); }
+  await page.getByRole('link', { name: 'Analytics', exact: true }).first().click();
+  for (const name of ['Premiums and payouts by week', 'Paid by cause', 'Paid by city', 'Workers by plan']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText(/isn't in the recording/)).toHaveCount(0); expect(errors).toEqual([]);
 });
 
 test('the story opens, moves chapter by chapter, and leads into the app', async ({ page }) => {
@@ -309,7 +322,7 @@ test('workers can be browsed on a board without edges, or as a table', async ({ 
   await expect(page.getByRole('dialog')).toHaveCount(0); // dragging doesn't open the card under the pointer
   expect(Math.abs((await card.boundingBox()).x - before)).toBeGreaterThan(60);
   await card.focus(); await expect(card).toBeInViewport({ ratio: 1 }); await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog').locator('.st-foil')).toBeVisible(); expect((await page.getByRole('dialog').boundingBox()).y).toBe(0); await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog').locator('.st-foil')).toBeVisible(); expect((await page.getByRole('dialog').boundingBox()).y).toBe(0); await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Table', exact: true }).click(); await expect(page.getByRole('row').nth(5)).toBeVisible();
   await page.reload(); await expect(page.getByRole('row').nth(5)).toBeVisible(); // the choice is remembered
   await page.getByLabel('Search workers').fill('zzzz'); await expect(page.getByText('No workers match')).toBeVisible();
@@ -324,7 +337,7 @@ test('the lens on the map follows the pointer and can show the whole map', async
   await page.getByRole('button', { name: 'Map only' }).click(); await expect(page.locator('.risk')).toBeHidden();
 });
 
-test('claims to review stack up, and a payout can be followed step by step', async ({ page }) => {
+test('claims to review stack up, and a payout opens in the inspector', async ({ page }) => {
   await signIn(page); await page.goto('/fraud');
   await expect(page.locator('.case').or(page.getByText('Nothing is waiting for review')).first()).toBeVisible();
   if (await page.locator('.case').count() > 3) {
@@ -334,10 +347,9 @@ test('claims to review stack up, and a payout can be followed step by step', asy
     const tops = await page.locator('.case').evaluateAll((all) => all.slice(0, 3).map((el) => el.getBoundingClientRect().top));
     expect(Math.min(...tops)).toBeGreaterThan(50); expect(Math.max(...tops)).toBeLessThan(160);
   }
-  await page.goto('/payouts'); await page.getByRole('button', { name: 'History' }).first().click();
-  const trip = page.getByRole('group', { name: 'The payout, step by step' }); await expect(trip.locator('[data-now]')).toHaveCount(1);
-  const first = await trip.locator('[data-now]').textContent(); await page.getByRole('button', { name: 'Next step' }).click();
-  await expect.poll(() => trip.locator('[data-now]').textContent()).not.toBe(first);
+  await page.goto('/payouts'); const cell = page.getByRole('group', { name: 'Latest payouts, newest first' }).getByRole('button').first(); await cell.click();
+  const seen = page.getByRole('dialog', { name: 'Payout' }); await expect(seen.locator('.receipt')).toBeVisible(); await expect(seen.getByRole('list', { name: 'Status changes' }).getByRole('listitem').first()).toBeVisible();
+  await expect(page.locator('.receipt-ghost')).toHaveCount(0); await page.keyboard.press('Escape'); await expect(seen).toHaveCount(0); await expect(cell).toBeFocused();
 });
 
 test('the command centre shows exactly what the API returned', async ({ page }) => {
@@ -386,4 +398,36 @@ test('the city buttons never cover its heading, at any width', async ({ page }) 
     const pick = await page.locator('.city-pick').boundingBox();
     expect(pick.x >= heading || pick.y >= words.y + words.height, `at ${width}`).toBe(true);
   }
+});
+
+test('analytics shows the API numbers, zooms, morphs and opens in full without a sideways scrollbar', async ({ page }) => {
+  const problems = watch(page); let got;
+  page.on('response', async (r) => { if (r.url().includes('analytics?weeks=8') && r.ok()) got = await r.json(); });
+  await signIn(page); await page.goto('/analytics');
+  const money = page.locator('section', { has: page.getByRole('heading', { name: 'Premiums and payouts by week' }) }); const rupees = (n) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n)}`; const sum = (list, key) => list.reduce((n, w) => n + w[key], 0);
+  await expect.poll(() => got).toBeTruthy(); await expect(money.locator('.money-totals')).toContainText(rupees(sum(got.weeks, 'payouts')));
+  const line = money.locator('path[data-line="payouts"]'); const before = await line.getAttribute('d');
+  await money.getByRole('button', { name: 'Bars' }).click(); await expect.poll(() => line.getAttribute('d')).not.toBe(before);
+  const plot = money.getByRole('slider', { name: 'Week', exact: true }); await plot.scrollIntoViewIfNeeded(); const b = await plot.boundingBox();
+  await page.mouse.move(b.x + b.width * 0.62, b.y + 80); await expect(money.locator('.money-tip')).toBeVisible();
+  await page.mouse.down(); await page.mouse.move(b.x + b.width - 12, b.y + 90, { steps: 5 }); await page.mouse.up();
+  await expect(money.getByRole('button', { name: 'Show all weeks' })).toBeVisible(); await expect(money.locator('.money-totals')).not.toContainText(rupees(sum(got.weeks, 'premiums')));
+  await expect(page.locator('.city-glow')).toHaveCount(got.cities.filter((c) => c.paid > 0).length);
+  await page.getByRole('button', { name: 'Open Paid by city in full' }).click(); const full = page.getByRole('dialog', { name: 'Paid by city' });
+  await expect.poll(async () => { const f = await full.boundingBox(); return [Math.round(f.width), Math.round(f.height)]; }).toEqual([page.viewportSize().width, page.viewportSize().height]);
+  await page.keyboard.press('Escape'); await expect(full).toHaveCount(0);
+  for (const width of [390, 820, 1360]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).length + Math.max(0, document.documentElement.scrollWidth - innerWidth)), `at ${width}`).toBe(0); }
+  expect(problems).toEqual([]);
+});
+
+test('every list opens as a board first, with a table one click away', async ({ page }) => {
+  const problems = watch(page); await signIn(page);
+  for (const path of ['dashboard', 'heatmap', 'workers', 'payouts', 'fraud', 'fraud?tab=blocked', 'settings']) {
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('gk.view.')).forEach((k) => localStorage.removeItem(k))); // each page as on a first visit
+    await page.goto(`/${path}`); await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0); await expect(page.locator('table')).toHaveCount(0);
+    const switches = page.getByRole('button', { name: 'Table', exact: true }); const n = await switches.count(); expect(n, path).toBeGreaterThan(0);
+    for (let i = 0; i < n; i += 1) await switches.nth(i).click();
+    await expect(page.locator('table').first(), path).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  }
+  expect(problems).toEqual([]);
 });

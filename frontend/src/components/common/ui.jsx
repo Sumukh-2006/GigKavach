@@ -1,5 +1,6 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Inbox, RefreshCw, X } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { Link } from 'react-router-dom';
 import { ToastContext } from '../../context/live';
 import { SkyContext } from '../../context/sky';
@@ -101,16 +102,16 @@ export function Pager({ data, onPage }) {
     </div>
   );
 }
-export const Tabs = ({ value, onChange, options }) => (
-  <div className="flex flex-wrap gap-2" role="tablist">{options.map(([id, label]) => (
-    <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`filter-chip ${value === id ? 'active' : 'inactive'}`}>{label}</button>))}
+export const Tabs = ({ value, onChange, options }) => { const own = useId(); return (
+  <div className="tabs flex flex-wrap gap-2" role="tablist">{options.map(([id, label]) => (
+    <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)} className={`filter-chip ${value === id ? 'active' : 'inactive'}`}>{value === id && <m.span layoutId={own} className="tabs-now" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}<span>{label}</span></button>))}
   </div>
-);
+); };
 export const Facts = ({ rows }) => (
   <dl className="text-sm divide-y divide-gray-100 dark:divide-gray-700/60">{rows.filter(Boolean).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="text-gray-500 dark:text-gray-400">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
 );
 
-export function Drawer({ title, onClose, children }) {
+export function Drawer({ title, onClose, className = '', children }) {
   const panel = useRef(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -122,7 +123,7 @@ export function Drawer({ title, onClose, children }) {
   return (
     <div className="fixed inset-0 z-[1000] !m-0">
       <div className="drawer-overlay absolute inset-0 bg-black/50" onClick={onClose} />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="drawer absolute right-0 top-0 h-full w-full max-w-xl overflow-y-auto bg-white dark:bg-gigkavach-surface shadow-2xl p-6 outline-none">
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className={`${className} drawer absolute right-0 top-0 h-full w-full max-w-xl overflow-y-auto bg-white dark:bg-gigkavach-surface shadow-2xl p-6 outline-none`}>
         <div className="flex items-center justify-between mb-5"><h2 className="text-xl">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><X className="w-5 h-5" /></button></div>
         {children}
