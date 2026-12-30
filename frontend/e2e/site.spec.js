@@ -184,3 +184,70 @@ test('the story works with less motion, and without WebGL', async ({ browser }) 
   const title = await plain.getByRole('heading', { level: 1 }).boundingBox();
   expect(title.height).toBeGreaterThan(60);
 });
+
+const settled = async (page) => { let last = -1; await expect.poll(async () => { const y = await page.evaluate(() => window.scrollY); const same = y === last; last = y; return same; }, { intervals: [120] }).toBe(true); return last; };
+
+test('the arrow keys and the arrow buttons walk through the whole story', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForSelector('.story[data-ready]');
+  const seen = new Set(); let y = 0;
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press(i % 2 ? 'ArrowDown' : 'ArrowRight');
+    const now = await settled(page);
+    if (now === y) break;
+    expect(now).toBeGreaterThan(y); y = now;
+    for (const h of await page.locator('.story :is(h2, h3)').all()) if (await h.isVisible() && await h.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; })) seen.add(await h.textContent());
+  }
+  expect([...seen]).toEqual(expect.arrayContaining(['The same street, seen two ways', 'At 65, cover starts working', 'Rain starts', 'The rain ends', 'The money arrives', 'Was Ravi covered?', 'Is anything unclear?', 'Approved', 'Sent once', 'Choose how much to protect', 'Look around']));
+});
+
+test('at the end the arrows move the board, and Up and Back return', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForSelector('.story[data-ready]');
+  await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: 'Look around' }).click();
+  const y = await settled(page); await page.keyboard.press('ArrowRight'); await expect(page.locator('.st-board')).toBeFocused();
+  const tile = page.locator('.st-tile').first(); const x = (await tile.boundingBox()).x;
+  await page.keyboard.press('ArrowRight'); expect(Math.abs((await tile.boundingBox()).x - x)).toBeGreaterThan(40);
+  await page.keyboard.press('ArrowUp'); expect(await settled(page)).toBeLessThan(y);
+  const here = await settled(page);
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); expect(await settled(page)).toBeLessThan(here);
+  await page.getByRole('button', { name: 'Next', exact: true }).click(); expect(await settled(page)).toBe(here);
+  // A control that uses the arrows itself keeps them.
+  await page.getByRole('radio', { name: /Shield Pro/ }).focus(); await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('radio', { name: /Shield Plus/ })).toBeChecked(); expect(await settled(page)).toBe(here);
+});
+
+for (const [width, height] of [[1440, 800], [1920, 1080], [1280, 640], [390, 844]]) {
+  test(`the street lens and its labels are never cut off at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.waitForSelector('.story[data-ready]');
+    await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: 'What the rider can’t see' }).click();
+    await settled(page);
+    const box = await page.locator('.st-lens').boundingBox(); const shown = new Set();
+    const inside = (r, what) => { expect(r.x, what).toBeGreaterThanOrEqual(box.x - 1); expect(r.y, what).toBeGreaterThanOrEqual(box.y - 1); expect(r.x + r.width, what).toBeLessThanOrEqual(box.x + box.width + 1); expect(r.y + r.height, what).toBeLessThanOrEqual(box.y + box.height + 1); };
+    for (const [fx, fy] of [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]) {
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      inside(await page.locator('.st-lens-ring').boundingBox(), 'lens');
+      for (const tag of await page.locator('.st-tag[data-on]').all()) { inside(await tag.boundingBox(), 'label'); shown.add(await tag.locator('span').textContent()); }
+    }
+    expect([...shown].sort()).toEqual(['App outages', 'Area', 'On shift, covered', 'Rain and wind']);
+  });
+}
+
+test('the sign-in page says who it is for, shows a typed password, and explains a wrong one', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [1440, 800]]) {
+    await page.setViewportSize({ width, height }); await page.goto('/login');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(page, `login-${width}`, false);
+  }
+  await page.getByLabel('Password').fill('not-the-password');
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(page.getByLabel('Password')).toHaveAttribute('type', 'text');
+  await page.getByLabel('Email address').fill('nobody@gigkavach.local');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+});

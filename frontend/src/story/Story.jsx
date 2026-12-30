@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Board } from './Board';
 import { createScene } from './scene';
+import { findStops, nextStop } from './stops';
 import { Street } from './Street';
 import { clamp, look, scoreAt } from './timeline';
 import './story.css';
@@ -38,20 +40,34 @@ const GATES = [
 const PLANS = [['Basic', 69, 40], ['Plus', 89, 50], ['Pro', 99, 70]];
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
+// What the lens finds, by corner of the picture. They sit outside the lens so its edge never cuts the words.
+const FINDS = [['Rain and wind', '100 out of 100', 'hot'], ['App outages', '90 out of 100', 'hot'], ['Area', 'Koramangala'], ['On shift, covered', '9 AM to 9 PM']];
+
 function Lens() {
   const box = useRef(null); const touched = useRef(false); const [at, setAt] = useState(50);
-  const move = (x, y) => { box.current.style.setProperty('--x', `${x}%`); box.current.style.setProperty('--y', `${y}%`); };
+  /** Takes the middle of the lens as shares of the picture, and keeps the whole circle inside it. */
+  const move = (fx, fy) => {
+    const el = box.current; const w = el.clientWidth; const h = el.clientHeight; const r = Math.min(Math.max(w * 0.18, 105), h * 0.44, w * 0.45);
+    const x = clamp(fx * w, r + 6, w - r - 6); const y = clamp(fy * h, r + 6, h - r - 6);
+    el.style.setProperty('--x', `${x}px`); el.style.setProperty('--y', `${y}px`); el.style.setProperty('--r', `${r}px`);
+    el.querySelectorAll('.st-tag').forEach((t) => {
+      const gap = Math.hypot(x - clamp(x, t.offsetLeft, t.offsetLeft + t.offsetWidth), y - clamp(y, t.offsetTop, t.offsetTop + t.offsetHeight));
+      t.toggleAttribute('data-on', gap < r);
+    });
+  };
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const place = () => move(0.5, 0.5); const watcher = new ResizeObserver(place); watcher.observe(box.current);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => watcher.disconnect();
     // It sweeps by itself until someone takes over, to show that it moves.
-    let raf; const sway = (t) => { if (touched.current) return; move(50 + Math.sin(t / 1500) * 27, 52 + Math.cos(t / 1900) * 10); raf = requestAnimationFrame(sway); };
-    raf = requestAnimationFrame(sway); return () => cancelAnimationFrame(raf);
+    let raf; const sway = (t) => { if (touched.current) return; move(0.5 + Math.sin(t / 1500) * 0.32, 0.5 + Math.cos(t / 1900) * 0.1); raf = requestAnimationFrame(sway); };
+    raf = requestAnimationFrame(sway); return () => { watcher.disconnect(); cancelAnimationFrame(raf); };
   }, []);
-  const drag = (e) => { touched.current = true; const r = box.current.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 100; move(x, ((e.clientY - r.top) / r.height) * 100); setAt(Math.round(clamp(x, 0, 100))); };
+  const drag = (e) => { touched.current = true; const r = box.current.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width; move(x, (e.clientY - r.top) / r.height); setAt(Math.round(clamp(x) * 100)); };
   return (
     <div className="st-lens-wrap">
-      <div ref={box} className="st-lens" onPointerMove={drag} onPointerDown={drag}><Street /><div className="st-lens-seen"><Street seen /></div><span className="st-lens-ring" /></div>
-      <label className="st-slider">Move the lens<input type="range" min="0" max="100" value={at} onChange={(e) => { touched.current = true; setAt(e.target.value); move(e.target.value, 55); }} /></label>
+      <div ref={box} className="st-lens" onPointerMove={drag} onPointerDown={drag}><Street /><div className="st-lens-seen"><Street seen /></div><span className="st-lens-ring" />
+        {FINDS.map(([label, value, hot]) => <div key={label} className="st-tag" data-hot={hot}><span>{label}</span><strong>{value}</strong></div>)}</div>
+      <label className="st-slider">Move the lens<input type="range" min="0" max="100" value={at} onChange={(e) => { touched.current = true; setAt(e.target.value); move(e.target.value / 100, 0.5); }} /></label>
     </div>
   );
 }
@@ -81,6 +97,8 @@ function Cover() {
   );
 }
 
+const scrollTo = (top) => window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
 export default function Story() {
   const root = useRef(null); const canvas = useRef(null); const score = useRef(null); const scene = useRef(null);
   const [now, setNow] = useState(0); const [plain, setPlain] = useState(false);
@@ -102,7 +120,7 @@ export default function Story() {
         if (i === 5 && !still) gates.forEach((g, n) => { const z = (clamp(p / 0.9) * (gates.length - 1) - n) * 1000; const far = n === gates.length - 1 ? Math.min(z, 0) : z; g.style.transform = `translate(-50%,-50%) translate3d(0,0,${far}px)`; g.style.opacity = far > 0 ? clamp(1 - far / 330) : clamp(1 + (far + 300) / 480); g.style.visibility = far > 340 ? 'hidden' : 'visible'; });
       });
       cards.forEach((c, i) => { const nextTop = cards[i + 1]?.getBoundingClientRect().top; const under = nextTop === undefined || still ? 0 : clamp(1 - (nextTop - c.getBoundingClientRect().top) / c.offsetHeight); c.style.setProperty('--under', under.toFixed(3)); });
-      scene.current?.set(look(at)); page.toggleAttribute('data-day', look(at).day > 0.6);
+      scene.current?.set(look(at)); page.toggleAttribute('data-day', look(at).day > 0.6); page.toggleAttribute('data-top', window.scrollY < 4);
       if (Math.floor(at) !== seen) { seen = Math.floor(at); setNow(seen); }
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -118,19 +136,42 @@ export default function Story() {
     return () => { alive = false; cancelAnimationFrame(raf); document.documentElement.style.scrollBehavior = smooth; window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask); window.removeEventListener('pointermove', point); scene.current?.destroy(); scene.current = null; };
   }, []);
 
-  const goTo = (i) => { const el = root.current.querySelectorAll('[data-chapter]')[i]; window.scrollTo({ top: el.offsetTop + (i ? Math.min(window.innerHeight * 0.12, 90) * (i === 7 ? 0 : 1) : 0), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const goTo = (i) => { const el = root.current.querySelectorAll('[data-chapter]')[i]; scrollTo(el.offsetTop + (i && i < CHAPTERS.length - 1 ? Math.min(window.innerHeight * 0.12, 90) : 0)); };
+  // While one move is still gliding, the next press counts from where it is heading.
+  const heading = useRef({ y: 0, until: 0 });
+  const step = useCallback((by) => {
+    const from = performance.now() < heading.current.until ? heading.current.y : window.scrollY;
+    const y = nextStop(findStops(root.current), from, by); if (y === null) return false;
+    const end = document.documentElement.scrollHeight - window.innerHeight; if (by > 0 && from >= end - 4) return false;
+    heading.current = { y: Math.min(y, end), until: performance.now() + 700 }; scrollTo(y); return true;
+  }, []);
+
+  useEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; let last = 0;
+    const press = (e) => {
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest?.(e.key === 'ArrowUp' ? 'input' : 'input, .st-board')) return; // the board moves by itself; Up leaves it
+      if (still && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return; // with less motion the page is plain, so these scroll it as usual
+      e.preventDefault(); if (e.repeat && e.timeStamp - last < 450) return;
+      last = e.timeStamp;
+      if (!step(by) && by > 0) root.current.querySelector('.st-board').focus({ preventScroll: true });
+    };
+    const letGo = () => { heading.current.until = 0; };
+    window.addEventListener('keydown', press); window.addEventListener('wheel', letGo, { passive: true });
+    return () => { window.removeEventListener('keydown', press); window.removeEventListener('wheel', letGo); };
+  }, [step]);
 
   return (
     <div ref={root} className="story" data-plain={plain || undefined}>
       <canvas ref={canvas} className="st-canvas" aria-hidden="true" />
       <header className="st-top"><button type="button" className="st-logo" onClick={() => goTo(0)}><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="#16be85" /><path d="M12 23l6 6 11-13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</button>
         <nav aria-label="Main"><Link to="/worker">I’m a rider</Link><Link to="/dashboard" className="st-open">Open the app</Link></nav></header>
-      <nav className="st-rail" aria-label="Chapters"><ol>{CHAPTERS.map((c, i) => <li key={c}><button type="button" aria-current={i === now ? 'step' : undefined} onClick={() => goTo(i)}><span>{c}</span><i /></button></li>)}</ol></nav>
+      <nav className="st-rail" aria-label="Chapters"><button type="button" className="st-arrow" aria-label="Back" onClick={() => step(-1)}><ChevronUp aria-hidden /></button><ol>{CHAPTERS.map((c, i) => <li key={c}><button type="button" aria-label={c} aria-current={i === now ? 'step' : undefined} onClick={() => goTo(i)}><span>{c}</span><i /></button></li>)}</ol><button type="button" className="st-arrow" aria-label="Next" onClick={() => step(1)} disabled={now === CHAPTERS.length - 1}><ChevronDown aria-hidden /></button></nav>
 
       <main>
         <section data-chapter className="st-hero"><div className="st-stick">
           <h1>Rain stops work. It shouldn’t stop pay.</h1>
-          <div className="st-hero-foot"><p>GigKavach watches the weather for delivery riders. When the city stops, it pays them, and nobody fills in a form.</p><button type="button" className="st-button" onClick={() => goTo(1)}>See how it works</button></div>
+          <div className="st-hero-foot"><p>GigKavach watches the weather for delivery riders. When the city stops, it pays them, and nobody fills in a form.</p><button type="button" className="st-button" onClick={() => goTo(1)}>See how it works</button><span className="st-keys">Scroll, or use the arrow keys</span></div>
         </div></section>
 
         <section data-chapter className="st-see"><div className="st-stick st-pad"><div className="st-head"><h2>The same street, seen two ways</h2><p>Ravi sees rain. GigKavach sees how risky the road is. Move the lens to compare.</p></div><Lens /></div></section>

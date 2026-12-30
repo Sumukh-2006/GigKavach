@@ -1,7 +1,7 @@
 /** One street, drawn twice from the same shapes: as people see it, and as GigKavach reads it. */
 const BUILDINGS = [[0, 150, 170, '#24405f'], [170, 90, 150, '#1c3550'], [320, 190, 190, '#2a4766'], [700, 120, 160, '#1f3a57'], [860, 60, 170, '#264361'], [1030, 170, 170, '#1c3550']];
 
-function Rider({ seen }) {
+export function Rider({ seen }) {
   const line = seen ? { fill: 'none', stroke: '#7af0c0', strokeWidth: 3 } : null;
   const f = (fill) => line || { fill };
   return (
@@ -17,13 +17,6 @@ function Rider({ seen }) {
     </g>
   );
 }
-
-const Tag = ({ x, y, label, value, hot }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <rect width="228" height="62" rx="10" fill="#071525" stroke={hot ? '#ff9b5c' : '#7af0c0'} strokeWidth="2" />
-    <text x="16" y="26" fill="#b7cbd9" fontSize="19">{label}</text><text x="16" y="50" fill="#fff" fontSize="22" fontWeight="700">{value}</text>
-  </g>
-);
 
 export function Street({ seen = false }) {
   return (
@@ -45,8 +38,6 @@ export function Street({ seen = false }) {
       {!seen && Array.from({ length: 90 }, (_, i) => { const x = (i * 137) % 1220; const y = (i * 89) % 600; return <path key={i} d={`M${x} ${y}l-9 40`} stroke="#dce9f2" strokeWidth="2" opacity=".5" />; })}
       {seen && <>
         <ellipse cx="616" cy="430" rx="215" ry="128" fill="#16be85" opacity=".10" stroke="#7af0c0" strokeWidth="3" strokeDasharray="12 9" />
-        <Tag x={90} y={70} label="Rain and wind" value="100 of 100" hot /><Tag x={860} y={90} label="App outages" value="90 of 100" hot />
-        <Tag x={130} y={455} label="Area" value="Koramangala" /><Tag x={850} y={440} label="On shift, covered" value="9 AM to 9 PM" />
       </>}
     </svg>
   );

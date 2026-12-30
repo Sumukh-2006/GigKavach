@@ -38,7 +38,7 @@ export function Board() {
     };
     const up = () => { s.held = null; delete box.dataset.held; if (still) { s.vx = 0; s.vy = 0; } };
     const click = (e) => { if (s.moved > 6) { e.preventDefault(); e.stopPropagation(); } };
-    const keys = (e) => { const by = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (by && e.target === box) { e.preventDefault(); s.x += by[0]; s.y += by[1]; place(); } };
+    const keys = (e) => { const by = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowDown: [0, -60] }[e.key]; if (by && e.target === box) { e.preventDefault(); s.x += by[0]; s.y += by[1]; place(); } };
     box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); box.addEventListener('click', click, true); box.addEventListener('keydown', keys); window.addEventListener('resize', place);
     place();
     return () => { cancelAnimationFrame(raf); visible = false; watcher.disconnect(); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('resize', place); box.removeEventListener('pointerdown', down); box.removeEventListener('pointermove', move); box.removeEventListener('click', click, true); box.removeEventListener('keydown', keys); };
@@ -46,10 +46,10 @@ export function Board() {
 
   return (
     <>
-      <div className="st-look-head"><div><h2>Look around</h2><p>Drag the board in any direction, then open a page.</p></div>
+      <div className="st-look-head"><div><h2>Look around</h2><p>Drag the board or use the arrow keys, then open a page.</p></div>
         <div className="st-look-do"><Link to="/dashboard" className="st-button">Open the app</Link><Link to="/worker" className="st-button st-quiet">I’m a rider</Link></div></div>
-      {/* Focus lets the arrow keys move the board. */}
-      <div ref={view} className="st-board" role="group" tabIndex={0} aria-label="Pages. Drag, or use the arrow keys, to move the board">
+      {/* Focus lets the arrow keys move the board. Up goes back to the story; the board repeats, so nothing is out of reach. */}
+      <div ref={view} className="st-board" role="group" tabIndex={0} aria-label="Pages. Drag, or use the arrow keys, to move the board. Up goes back">
         {Array.from({ length: 4 }, (_, copy) => TILES.map(([to, name, what, shot], i) => (
           <Link key={`${copy}${to}`} ref={(el) => { tiles.current[copy * TILES.length + i] = el; }} to={to} draggable={false} className="st-tile" aria-hidden={copy ? true : undefined} tabIndex={-1}>
             <img src={`/story/${shot}.webp`} alt="" loading="lazy" draggable={false} /><strong>{name}</strong><span>{what}</span></Link>)))}
