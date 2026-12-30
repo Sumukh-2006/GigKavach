@@ -61,3 +61,7 @@ To open MySQL: `docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql
 4. Back to the chat: the payout message. Payouts page: the same amount, with its history.
 5. Claims & fraud: a claim in review with its reason. Approve it, and the second half is paid.
 6. `docker compose stop redis`, start another storm in a different area, and it still pays. Then `docker compose start redis`.
+
+## Distributed rate limiting
+
+Two worker programs send to one Telegram bot, so a limit inside each program would add up to double. `_take_turn` in `backend/channels/telegram.py` counts sends in Redis with `INCR` on a key named after the current fifth of a second. `INCR` is atomic, so two workers can't both take the last place. Counting whole seconds wasn't enough: 25 messages at the end of one second and 25 at the start of the next is 50 within one second. To show it, run `scripts/stress-bot.sh`; "told to wait" fell from 710 to under 10.

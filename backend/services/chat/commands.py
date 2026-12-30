@@ -4,7 +4,7 @@ from datetime import timedelta
 import cache
 import db
 from services import claims, payouts, policies, share
-from services.chat import signup, state
+from services.chat import signup, state, views
 from services.texts import LANGUAGES, SHIFT_ORDER, shift_name
 from utils import clock
 
@@ -28,6 +28,17 @@ async def status(w, _):
         return "status_no_cover", w["language"], values
     return "status_response", w["language"], dict(values, plan=p["plan_name"], until=signup.day(p["covers_until"]),
                                                   shift=shift_name(w["shift"], w["language"]), score=f"{w['gig_score']:g}")
+
+
+async def risk(w, _):
+    area = await db.one("SELECT pincode, area FROM v_worker_summary WHERE id = :w", w=w["id"])
+    score = await current_score(area["pincode"])
+    return "area_risk", w["language"], dict(area=area["area"], dci=score["score"], **await views.risk_of(area["pincode"]))
+
+
+async def report(w, _):
+    week = await views.week_of(w["id"])
+    return "week_report", w["language"], dict(paid=f"{week['paid']:.2f}", week=week)
 
 
 async def renew(w, _):
@@ -94,7 +105,7 @@ async def help_(w, _):
     return "help", w["language"], {}
 
 
-COMMANDS = {"STATUS": status, "RENEW": renew, "SHIFT": shift, "LANG": language, "PROFILE": profile, "HISTORY": history,
+COMMANDS = {"STATUS": status, "RISK": risk, "REPORT": report, "RENEW": renew, "SHIFT": shift, "LANG": language, "PROFILE": profile, "HISTORY": history,
             "START": start, "STOP": stop, "APPEAL": appeal, "HELP": help_}
 
 

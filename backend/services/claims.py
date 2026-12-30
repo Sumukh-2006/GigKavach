@@ -135,6 +135,7 @@ async def _assess(claim_id: str) -> str | None:
                      s=status, l=lost, len=length, b=base, m=mult, src=source, loss=loss, lim=limit, a=payable, f=verdict["score"],
                      fs=verdict["source"], r=reasons, n=now, i=claim_id,
                      due=now + timedelta(hours=REVIEW_HOURS) if status == "review" else None)
+        await messaging.track(c, claim_id)
         if status == "not_payable":
             return status
         for flag in verdict["flags"]:
@@ -193,6 +194,7 @@ async def decide_review(claim_id: str, approve: bool, actor: str) -> None:
             await db.run(c, "UPDATE claims SET status = 'blocked', amount = :a, review_due_at = NULL WHERE id = :i", a=claim["sent"], i=claim_id)
             await messaging.queue(c, claim["worker_id"], "claim_blocked", key=f"rejected:{claim_id}",
                                   reason="The remaining half wasn't approved after review")
+        await messaging.track(c, claim_id)
         await log_activity(c, actor, "review_approved" if approve else "review_rejected", claim_id)
     await cache.drop("dashboard")
     await cache.publish("claims", claim_id=claim_id)
@@ -241,6 +243,7 @@ async def decide_appeal(appeal_id: int, accept: bool, actor: str) -> None:
                 await add_payout(c, claim["id"], "balance" if claim["sent"] else "main", rest, claim["upi_id"])
             await trust.adjust(c, claim["worker_id"], "appeal_won")
         await messaging.queue(c, claim["worker_id"], "appeal_accepted" if accept else "appeal_rejected", key=f"appeal:{appeal_id}")
+        await messaging.track(c, claim["id"])
         await log_activity(c, actor, "appeal_accepted" if accept else "appeal_rejected", claim["id"])
     await cache.drop("dashboard")
     await cache.publish("claims", claim_id=appeal["claim_id"])

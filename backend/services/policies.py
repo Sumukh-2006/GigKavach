@@ -30,9 +30,13 @@ async def quotes(worker_id: str) -> list[dict]:
             for p in await db.fetch("SELECT * FROM plans ORDER BY weekly_price")]
 
 
-async def buy(worker_id: str, plan: str) -> dict:
-    """Take payment for one week. New cover starts after 24 hours; a renewal follows on with no gap."""
+async def buy(worker_id: str, plan: str, list_price: bool = False) -> dict:
+    """Take payment for one week. New cover starts after 24 hours; a renewal follows on with no gap.
+
+    Sign-up shows the list price, because discounts need a history, so it is charged as shown."""
     quote = next((q for q in await quotes(worker_id) if q["plan"] == plan), None)
+    if quote and list_price:
+        quote["price"] = quote["base_price"]
     if not quote:
         raise PolicyError("Unknown plan")
     now = clock.utcnow()

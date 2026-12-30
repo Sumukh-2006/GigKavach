@@ -18,9 +18,9 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"DM Sans"', '"Plus Jakarta Sans"', 'sans-serif'],
-        body: ['"DM Sans"', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
+        display: ['"Anek Latin"', 'system-ui', 'sans-serif'],
+        body: ['"Anek Latin"', 'system-ui', 'sans-serif'],
+        mono: ['"Anek Latin"', 'ui-monospace', 'monospace'],
       },
       animation: {
         'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',

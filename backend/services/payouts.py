@@ -64,6 +64,7 @@ async def _record(p: dict, r: Result) -> str:
         if r.outcome == "unknown":
             await db.run(c, "UPDATE payouts SET last_error = :e, updated_at = :n WHERE id = :i", e=r.detail[:200], n=now, i=p["id"])
             return "sending"
+        await messaging.track(c, p["claim_id"])
         if r.outcome == "paid":
             await db.run(c, "UPDATE payouts SET status = 'paid', gateway_ref = :r, paid_at = :n, updated_at = :n, last_error = NULL, "
                             "next_attempt_at = NULL WHERE id = :i", r=r.reference, n=now, i=p["id"])

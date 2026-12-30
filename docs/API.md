@@ -59,6 +59,7 @@ Errors use the matching HTTP code and `{"detail": "reason"}`: 401 not logged in,
 |---|---|---|---|
 | GET | `/chat/contacts` | Admin, visitor | Contacts |
 | GET | `/chat/{phone}/messages` | Admin, visitor | Messages |
+| GET | `/chat/{phone}/cards/{message_id}` | Admin, visitor | Card |
 | POST | `/chat/inbound` | Admin, visitor | Inbound |
 | PUT | `/chat/{phone}/offline` | Admin, visitor | Set offline |
 

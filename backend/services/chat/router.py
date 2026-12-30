@@ -28,10 +28,11 @@ async def receive(phone: str, text: str, channel: str, network: str | None = Non
     worker = await db.one("SELECT * FROM workers WHERE phone = :p", p=phone)
     kind, language, values, error, error_values = await _answer(phone, text, worker, network, channel == "simulator")
     body, buttons = render(kind, language, **values)
+    data = dict(values, view=kind, language=language, error=error)
     if error:
         body, kind = f"{render(error, language, **error_values)[0]}\n\n{body}", error
     async with db.tx() as c:
-        await messaging.queue_text(c, phone, body, kind=kind, worker_id=worker and worker["id"], buttons=buttons)
+        await messaging.queue_text(c, phone, body, kind=kind, worker_id=worker and worker["id"], buttons=buttons, data=data)
     await cache.publish("chat", phone=phone)
 
 

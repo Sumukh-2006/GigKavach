@@ -206,6 +206,20 @@ TEXTS = {
         "ta": "📊 {area} ({pin}):\nஇடையூறு மதிப்பெண்: {dci}/100\nஉங்களுக்கு செயலில் உள்ள பாதுகாப்பு இல்லை. ஒரு வாரத்திற்கு RENEW அனுப்பவும்.",
         "te": "📊 {area} ({pin}):\nఅంతరాయ స్కోర్: {dci}/100\nమీకు యాక్టివ్ రక్షణ లేదు. ఒక వారానికి RENEW పంపండి.",
     },
+    "area_risk": {
+        "en": "{area}: disruption score {dci}/100.",
+        "kn": "{area}: ಅಡಚಣೆ ಸ್ಕೋರ್ {dci}/100.",
+        "hi": "{area}: बाधा स्कोर {dci}/100।",
+        "ta": "{area}: இடையூறு மதிப்பெண் {dci}/100.",
+        "te": "{area}: అంతరాయ స్కోరు {dci}/100.",
+    },
+    "week_report": {
+        "en": "Last 7 days: ₹{paid} paid to you.",
+        "kn": "ಕಳೆದ 7 ದಿನ: ನಿಮಗೆ ₹{paid} ಪಾವತಿಸಲಾಗಿದೆ.",
+        "hi": "पिछले 7 दिन: आपको ₹{paid} मिले।",
+        "ta": "கடந்த 7 நாட்கள்: உங்களுக்கு ₹{paid} செலுத்தப்பட்டது.",
+        "te": "గత 7 రోజులు: మీకు ₹{paid} చెల్లించబడింది.",
+    },
     "shift_updated": {
         "en": "✅ Shift updated.",
         "kn": "✅ ಶಿಫ್ಟ್ ನವೀಕರಿಸಲಾಗಿದೆ.",
@@ -298,7 +312,7 @@ TEXTS = {
         "te": "✅ అభ్యర్థన అందింది. ఖాతాను ఈ నంబర్‌కు మార్చే ముందు అడ్మిన్ తనిఖీ చేస్తారు.",
     },
     "help": {
-        "en": "GigKavach commands:\n• START: begin work\n• STOP: end work\n• STATUS: your area and cover\n• RENEW: pay for next week\n• SHIFT: change working hours\n• LANG: change language\n• PROFILE: your details\n• HISTORY: your payouts\n• APPEAL: question a decision",
+        "en": "GigKavach commands:\n• START: begin work\n• STOP: end work\n• STATUS: your area and cover\n• RISK: what is happening in your area\n• REPORT: your last 7 days\n• RENEW: pay for next week\n• SHIFT: change working hours\n• LANG: change language\n• PROFILE: your details\n• HISTORY: your payouts\n• APPEAL: question a decision",
         "kn": "GigKavach ಆಜ್ಞೆಗಳು:\n• START: ಕೆಲಸ ಪ್ರಾರಂಭಿಸಿ\n• STOP: ಕೆಲಸ ನಿಲ್ಲಿಸಿ\n• STATUS: ಪ್ರದೇಶ ಮತ್ತು ರಕ್ಷಣೆ\n• RENEW: ಮುಂದಿನ ವಾರಕ್ಕೆ ಪಾವತಿಸಿ\n• SHIFT: ಕೆಲಸದ ಸಮಯ ಬದಲಿಸಿ\n• LANG: ಭಾಷೆ ಬದಲಿಸಿ\n• PROFILE: ನಿಮ್ಮ ವಿವರಗಳು\n• HISTORY: ನಿಮ್ಮ ಪಾವತಿಗಳು\n• APPEAL: ನಿರ್ಧಾರವನ್ನು ಪ್ರಶ್ನಿಸಿ",
         "hi": "GigKavach कमांड:\n• START: काम शुरू करें\n• STOP: काम बंद करें\n• STATUS: इलाका और सुरक्षा\n• RENEW: अगले हफ्ते का पेमेंट\n• SHIFT: काम का समय बदलें\n• LANG: भाषा बदलें\n• PROFILE: आपकी जानकारी\n• HISTORY: आपके भुगतान\n• APPEAL: फैसले पर सवाल करें",
         "ta": "GigKavach கட்டளைகள்:\n• START: வேலையைத் தொடங்கு\n• STOP: வேலையை நிறுத்து\n• STATUS: பகுதி மற்றும் பாதுகாப்பு\n• RENEW: அடுத்த வாரக் கட்டணம்\n• SHIFT: வேலை நேரத்தை மாற்று\n• LANG: மொழியை மாற்று\n• PROFILE: உங்கள் விவரங்கள்\n• HISTORY: உங்கள் தொகைகள்\n• APPEAL: முடிவை எதிர்த்து கேள்",

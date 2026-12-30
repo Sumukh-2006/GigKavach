@@ -191,6 +191,26 @@ async def test_simulated_storm_runs_end_to_end(api, data):
     assert s["finished"] and s["claims"] >= 3
 
 
+async def test_one_area_can_have_many_storms_in_a_demo(api, data):
+    """Seven afternoons, then the mornings of the same days, and each one still pays."""
+    from datetime import datetime, time, timedelta
+    clock.set_fixed(clock.to_utc(datetime.combine(clock.ist_today(clock.utcnow()) + timedelta(days=1), time(17))))
+    ids = []
+    for _ in range(8):
+        r = await api.post("/demo/storm", headers=data, json=dict(pincode="560034", kind="storm", hours=2))
+        assert r.status_code == 202, r.text
+        ids.append(r.json()["id"])
+        for _ in range(4):
+            await jobs.drain()
+            clock.set_fixed(clock.utcnow() + timedelta(seconds=30))
+    runs = await db.fetch("SELECT starts_at, ends_at FROM demo_runs ORDER BY starts_at")
+    assert all(a["ends_at"] <= b["starts_at"] for a, b in zip(runs, runs[1:])) and runs[-1]["ends_at"] < clock.utcnow()
+    last = (await api.get(f"/demo/storm/{ids[-1]}", headers=data)).json()
+    assert last["finished"] and last["paid_count"] >= 1
+    long = await api.post("/demo/storm", headers=data, json=dict(pincode="560034", kind="storm", hours=6))
+    assert long.status_code == 409  # a six-hour morning storm would run into the afternoon one
+
+
 async def test_share_links_open_one_page_for_one_worker_and_can_expire(api):
     from services import share
     w = await f.worker()

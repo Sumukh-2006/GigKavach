@@ -25,23 +25,23 @@ class DemoError(Exception):
 
 
 async def start(pincode: str, kind: str, hours: int) -> str:
-    """Place the disruption at 2 PM on the latest day that hasn't already had one here."""
+    """Place the disruption in the past week, at a time that hasn't already had one here."""
     if not await db.one("SELECT 1 AS x FROM zones WHERE pincode = :p", p=pincode):
         raise DemoError("Unknown pincode")
     if await db.scalar("SELECT COUNT(*) FROM dci_events WHERE pincode = :p AND ended_at IS NULL", p=pincode):
         raise DemoError("A disruption is already open in this area")
     now = clock.utcnow()
-    for back in range(0, 7):
-        starts = clock.to_utc(datetime.combine(clock.ist_today(now) - timedelta(days=back), time(14)))
+    # Afternoons first, then the mornings of the same days: 9 AM is far enough from 2 PM for a second claim.
+    for hour, back in ((h, d) for h in (14, 9) for d in range(7)):
+        starts = clock.to_utc(datetime.combine(clock.ist_today(now) - timedelta(days=back), time(hour)))
         ends = starts + timedelta(hours=hours)
         if ends + timedelta(minutes=5) > now:
             continue
-        # Claims within four hours of another are refused, so keep well clear of earlier runs.
-        clash = await db.scalar("SELECT COUNT(*) FROM demo_runs WHERE pincode = :p AND starts_at = :s", p=pincode, s=starts)
+        clash = await db.scalar("SELECT COUNT(*) FROM demo_runs WHERE pincode = :p AND starts_at < :e AND ends_at > :s", p=pincode, s=starts, e=ends)
         if not clash:
             break
     else:
-        raise DemoError("This area has been used every day this week. Choose another area or reset the demo.")
+        raise DemoError("This area has had every storm it can hold this week. Choose another area or reset the demo.")
     run = str(uuid.uuid4())
     async with db.tx() as c:
         await db.run(c, "INSERT INTO demo_runs (id, pincode, kind, starts_at, ends_at, created_at) VALUES (:i, :p, :k, :s, :e, :n)",
@@ -65,7 +65,7 @@ async def _add_locations(run: dict) -> None:
     """Give sample workers phones that report where they are. A few have none, or a fake-location app, to show those checks."""
     zone = await db.one("SELECT lat, lng FROM zones WHERE pincode = :p", p=run["pincode"])
     workers = await db.fetch("SELECT w.id, w.phone FROM workers w JOIN worker_pincodes wp ON wp.worker_id = w.id "
-                             "WHERE wp.pincode = :p AND w.is_sample", p=run["pincode"])
+                             "WHERE wp.pincode = :p AND (w.is_sample OR EXISTS (SELECT 1 FROM telegram_links t WHERE t.phone = w.phone))", p=run["pincode"])
     rows = []
     for w in workers:
         dice = zlib.crc32(w["id"].encode()) % 10 if w["phone"].startswith("+910000000") else 9
@@ -131,8 +131,9 @@ async def progress(run_id: str) -> dict | None:
                 **n, messages=told, steps=[dict(name=a, done=bool(b)) for a, b in steps], finished=all(b for _, b in steps))
 
 
-async def skip_wait(phone: str) -> bool:
-    """Demo only: pretend a sample worker's 24-hour waiting period is over."""
+async def skip_wait(phone: str, admin: bool = False) -> bool:
+    """Demo only: pretend a worker's 24-hour waiting period is over. Admins can also do it for a phone linked to Telegram."""
     n = clock.utcnow()
-    return bool(await db.write("UPDATE policies p JOIN workers w ON w.id = p.worker_id SET p.covers_from = :a WHERE w.phone = :p AND w.is_sample "
-                               "AND p.status = 'active' AND p.covers_from > :n", a=n - timedelta(days=7), p=phone, n=n))
+    return bool(await db.write("UPDATE policies p JOIN workers w ON w.id = p.worker_id SET p.covers_from = :a WHERE w.phone = :p "
+                               "AND (w.is_sample OR (:admin AND EXISTS (SELECT 1 FROM telegram_links t WHERE t.phone = w.phone))) "
+                               "AND p.status = 'active' AND p.covers_from > :n", a=n - timedelta(days=7), p=phone, n=n, admin=admin))

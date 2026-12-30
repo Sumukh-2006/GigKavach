@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Board } from './Board';
+import { createScene } from './scene';
+import { Street } from './Street';
+import { clamp, look, scoreAt } from './timeline';
+import './story.css';
+
+const CHAPTERS = ['Rain stops work', 'What the rider can’t see', 'When cover starts', 'One afternoon', 'The checks', 'Follow the money', 'Your cover', 'Look around'];
+const SIGNALS = [['Rain and wind', 100], ['App outages', 90], ['Strikes and curfews', 35], ['Air quality', 20], ['Heat', 0]];
+
+const MOMENTS = [
+  ['2:00 PM', 'Rain starts', 'Ravi has been riding since nine. The road floods, and orders stop.', (
+    <svg viewBox="0 0 320 180" aria-hidden="true"><path d="M70 92a38 38 0 0 1 74-16 32 32 0 0 1 52 12 28 28 0 0 1 4 54H82a26 26 0 0 1-12-50Z" fill="#dce9f2" />{[92, 122, 152, 182].map((x) => <path key={x} d={`M${x} 150l-8 24`} stroke="#8fc3e8" strokeWidth="6" strokeLinecap="round" />)}</svg>)],
+  ['2:05 PM', 'A claim opens by itself', 'The area’s score reaches 95. Everyone covered and on shift there gets a claim. Ravi taps nothing.', (
+    <svg viewBox="0 0 320 180" aria-hidden="true"><path d="M80 150a80 80 0 1 1 160 0" fill="none" stroke="#ffffff30" strokeWidth="18" strokeLinecap="round" /><path d="M80 150a80 80 0 0 1 157-24" fill="none" stroke="#ff8a4a" strokeWidth="18" strokeLinecap="round" /><text x="160" y="146" textAnchor="middle" fill="#fff" fontSize="60" fontWeight="700">95</text></svg>)],
+  ['4:00 PM', 'The rain ends', 'Two calm readings in a row close the event. Ravi lost 2 hours of a 12-hour shift.', (
+    <svg viewBox="0 0 320 180" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <rect key={i} x={16 + i * 24.5} y="60" width="19" height="64" rx="4" fill={i === 5 || i === 6 ? '#ff8a4a' : '#2fae89'} />)}<text x="16" y="152" fill="#dce9f2" fontSize="17">9 AM</text><text x="304" y="152" textAnchor="end" fill="#dce9f2" fontSize="17">9 PM</text></svg>)],
+  ['4:10 PM', 'The amount is worked out', 'He usually earns ₹1,200 a day. Two of twelve hours is a sixth of it: ₹200. A more severe storm pays more.', (
+    <svg viewBox="0 0 320 180" aria-hidden="true"><rect x="16" y="66" width="288" height="44" rx="6" fill="#ffffff24" /><rect x="16" y="66" width="48" height="44" rx="6" fill="#16be85" /><text x="16" y="48" fill="#fff" fontSize="26" fontWeight="700">₹200</text><text x="304" y="140" textAnchor="end" fill="#dce9f2" fontSize="19">₹1,200 on a usual day</text></svg>)],
+  ['Seconds later', 'The money arrives', 'It goes straight to his UPI ID, and his phone buzzes.', <img src="/story/receipt.jpg" alt="The receipt Ravi gets: ₹200.00 paid to you, 2 of 12 hours lost" loading="lazy" />],
+];
+
+const CHECKS = [
+  ['Was Ravi covered?', 'His plan has to be running before the rain starts. New cover begins after 24 hours, so nobody can buy it mid-storm.', <svg key="a" viewBox="0 0 300 120" aria-hidden="true"><path d="M20 70H280" stroke="#0f2d4a33" strokeWidth="14" strokeLinecap="round" /><path d="M90 70H280" stroke="#12a372" strokeWidth="14" strokeLinecap="round" /><circle cx="190" cy="70" r="15" fill="#ff7a3d" /><text x="190" y="36" textAnchor="middle" fontSize="18" fill="#0f2d4a">Rain starts</text><text x="90" y="108" textAnchor="middle" fontSize="18" fill="#0f2d4a">Cover starts</text></svg>],
+  ['Was he on shift?', 'Only hours he would have worked count. Rain at midnight costs a day rider nothing.', <svg key="b" viewBox="0 0 300 120" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <rect key={i} x={6 + i * 12} y={i >= 9 && i < 21 ? 24 : 52} width="8" height={i >= 9 && i < 21 ? 64 : 36} rx="3" fill={i === 14 || i === 15 ? '#ff7a3d' : i >= 9 && i < 21 ? '#12a372' : '#0f2d4a33'} />)}<text x="6" y="112" fontSize="17" fill="#0f2d4a">Midnight</text><text x="294" y="112" textAnchor="end" fontSize="17" fill="#0f2d4a">Midnight</text></svg>],
+  ['Was he really there?', 'His phone’s location is compared with the area. A fake-location app or many accounts on one phone get a closer look.', <svg key="c" viewBox="0 0 300 120" aria-hidden="true"><circle cx="150" cy="60" r="52" fill="#12a37222" stroke="#12a372" strokeWidth="4" strokeDasharray="9 7" />{[[140, 50], [165, 62], [150, 78], [128, 70]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="7" fill="#12a372" />)}<circle cx="262" cy="32" r="8" fill="#ff7a3d" /><path d="M254 24l16 16m0-16-16 16" stroke="#fff" strokeWidth="3" /></svg>],
+  ['Is anything unclear?', 'Then half is paid now, and a person checks the rest. If nobody decides in 48 hours, Ravi gets it anyway.', <svg key="d" viewBox="0 0 300 120" aria-hidden="true"><rect x="16" y="34" width="130" height="52" rx="8" fill="#12a372" /><rect x="154" y="34" width="130" height="52" rx="8" fill="none" stroke="#12a372" strokeWidth="4" strokeDasharray="10 7" /><text x="81" y="67" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff">Paid now</text><text x="219" y="67" textAnchor="middle" fontSize="20" fontWeight="700" fill="#0f2d4a">In 48 hours</text></svg>],
+];
+
+const GATES = [
+  ['Approved', 'The claim passes its checks.'],
+  ['Written down twice', 'The payment is saved in the database, and a copy is kept on a second one.'],
+  ['Picked up', 'A worker process takes the job. If it crashes here, another finishes it.'],
+  ['Sent once', 'Every payment has its own number, so the bank ignores a repeat.'],
+];
+
+const PLANS = [['Basic', 69, 40], ['Plus', 89, 50], ['Pro', 99, 70]];
+const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
+
+function Lens() {
+  const box = useRef(null); const touched = useRef(false); const [at, setAt] = useState(50);
+  const move = (x, y) => { box.current.style.setProperty('--x', `${x}%`); box.current.style.setProperty('--y', `${y}%`); };
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    // It sweeps by itself until someone takes over, to show that it moves.
+    let raf; const sway = (t) => { if (touched.current) return; move(50 + Math.sin(t / 1500) * 27, 52 + Math.cos(t / 1900) * 10); raf = requestAnimationFrame(sway); };
+    raf = requestAnimationFrame(sway); return () => cancelAnimationFrame(raf);
+  }, []);
+  const drag = (e) => { touched.current = true; const r = box.current.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 100; move(x, ((e.clientY - r.top) / r.height) * 100); setAt(Math.round(clamp(x, 0, 100))); };
+  return (
+    <div className="st-lens-wrap">
+      <div ref={box} className="st-lens" onPointerMove={drag} onPointerDown={drag}><Street /><div className="st-lens-seen"><Street seen /></div><span className="st-lens-ring" /></div>
+      <label className="st-slider">Move the lens<input type="range" min="0" max="100" value={at} onChange={(e) => { touched.current = true; setAt(e.target.value); move(e.target.value, 55); }} /></label>
+    </div>
+  );
+}
+
+function Cover() {
+  const [plan, setPlan] = useState(2); const card = useRef(null); const [name, price, pct] = PLANS[plan];
+  const tilt = (e) => { const r = card.current.getBoundingClientRect(); const s = card.current.style; s.setProperty('--mx', clamp((e.clientX - r.left) / r.width)); s.setProperty('--my', clamp((e.clientY - r.top) / r.height)); };
+  return (
+    <div className="st-cover">
+      <div className="st-foil-space" onPointerMove={tilt}>
+        <div ref={card} className="st-foil" data-plan={name}>
+          <div className="st-foil-sheen" /><div className="st-foil-lines" />
+          <div className="st-foil-top"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="currentColor" /><path d="M12 23l6 6 11-13" fill="none" stroke="#0f2d4a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</div>
+          <div><span className="st-foil-name">Ravi Kumar</span><span>Shield {name}</span></div>
+          <div className="st-foil-pct"><strong>{pct}%</strong><span>of daily earnings protected</span></div>
+        </div>
+      </div>
+      <div className="st-cover-text">
+        <h2>Choose how much to protect</h2>
+        <p>Pay once a week by UPI. Move over the card to catch the light.</p>
+        <div role="radiogroup" aria-label="Plan" className="st-plans">{PLANS.map(([n, cost, share], i) => (
+          <label key={n} className={i === plan ? 'is-on' : ''}><input type="radio" name="plan" checked={i === plan} onChange={() => setPlan(i)} /><span>Shield {n}</span><strong>₹{cost}<small> a week</small></strong>
+            <i style={{ width: `${share}%` }} /></label>))}</div>
+        <p className="st-cover-sum" aria-live="polite">On a day Ravi would earn ₹1,200, Shield {name} pays up to <strong>{rupees((1200 * pct) / 100)}</strong> for {rupees(price)} a week.</p>
+      </div>
+    </div>
+  );
+}
+
+export default function Story() {
+  const root = useRef(null); const canvas = useRef(null); const score = useRef(null); const scene = useRef(null);
+  const [now, setNow] = useState(0); const [plain, setPlain] = useState(false);
+
+  useEffect(() => {
+    const page = root.current; const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const chapters = [...page.querySelectorAll('[data-chapter]')]; const track = page.querySelector('.st-track'); const gates = [...page.querySelectorAll('.st-gate')]; const cards = [...page.querySelectorAll('.st-check')];
+    let raf = 0; let alive = true; let seen = -1;
+    const smooth = document.documentElement.style.scrollBehavior; document.documentElement.style.scrollBehavior = 'auto';
+
+    const update = () => {
+      raf = 0; const vh = window.innerHeight; let at = 0;
+      chapters.forEach((el, i) => {
+        const r = el.getBoundingClientRect(); const p = clamp(-r.top / Math.max(1, r.height - vh)); el.style.setProperty('--p', p.toFixed(4));
+        // Within its own chapter the picture follows the scroll; between two chapters it blends over the join.
+        if (r.top <= vh * 0.5) at = i + clamp((vh * 0.5 - r.top) / r.height, 0, 0.9999);
+        if (i === 2) { const s = scoreAt(p); if (score.current) score.current.textContent = s; el.style.setProperty('--score', s); el.toggleAttribute('data-on', s >= 65); }
+        if (i === 3 && !still) track.style.transform = `translate3d(${-clamp(p * 1.06) * Math.max(0, track.scrollWidth - el.clientWidth)}px,0,0)`;
+        if (i === 5 && !still) gates.forEach((g, n) => { const z = (clamp(p / 0.9) * (gates.length - 1) - n) * 1000; const far = n === gates.length - 1 ? Math.min(z, 0) : z; g.style.transform = `translate(-50%,-50%) translate3d(0,0,${far}px)`; g.style.opacity = far > 0 ? clamp(1 - far / 330) : clamp(1 + (far + 300) / 480); g.style.visibility = far > 340 ? 'hidden' : 'visible'; });
+      });
+      cards.forEach((c, i) => { const nextTop = cards[i + 1]?.getBoundingClientRect().top; const under = nextTop === undefined || still ? 0 : clamp(1 - (nextTop - c.getBoundingClientRect().top) / c.offsetHeight); c.style.setProperty('--under', under.toFixed(3)); });
+      scene.current?.set(look(at)); page.toggleAttribute('data-day', look(at).day > 0.6);
+      if (Math.floor(at) !== seen) { seen = Math.floor(at); setNow(seen); }
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(update); };
+    const point = (e) => scene.current?.point(e.clientX, e.clientY);
+
+    Promise.race([document.fonts?.load('800 100px "Anek Latin"', 'Rain₹') ?? Promise.resolve(), new Promise((r) => { setTimeout(r, 2500); })]).catch(() => {}).then(() => {
+      if (!alive) return;
+      try { scene.current = createScene(canvas.current, { still }); } catch { scene.current = null; }
+      setPlain(!scene.current); page.toggleAttribute('data-ready', true); update();
+      if (window.__story !== undefined) window.__story = scene.current;
+    });
+    update(); window.addEventListener('scroll', ask, { passive: true }); window.addEventListener('resize', ask); window.addEventListener('pointermove', point, { passive: true });
+    return () => { alive = false; cancelAnimationFrame(raf); document.documentElement.style.scrollBehavior = smooth; window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask); window.removeEventListener('pointermove', point); scene.current?.destroy(); scene.current = null; };
+  }, []);
+
+  const goTo = (i) => { const el = root.current.querySelectorAll('[data-chapter]')[i]; window.scrollTo({ top: el.offsetTop + (i ? Math.min(window.innerHeight * 0.12, 90) * (i === 7 ? 0 : 1) : 0), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+
+  return (
+    <div ref={root} className="story" data-plain={plain || undefined}>
+      <canvas ref={canvas} className="st-canvas" aria-hidden="true" />
+      <header className="st-top"><button type="button" className="st-logo" onClick={() => goTo(0)}><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 1Q29 6 37 7 39 32 20 45 1 32 3 7 11 6 20 1Z" fill="#16be85" /><path d="M12 23l6 6 11-13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>GigKavach</button>
+        <nav aria-label="Main"><Link to="/worker">I’m a rider</Link><Link to="/dashboard" className="st-open">Open the app</Link></nav></header>
+      <nav className="st-rail" aria-label="Chapters"><ol>{CHAPTERS.map((c, i) => <li key={c}><button type="button" aria-current={i === now ? 'step' : undefined} onClick={() => goTo(i)}><span>{c}</span><i /></button></li>)}</ol></nav>
+
+      <main>
+        <section data-chapter className="st-hero"><div className="st-stick">
+          <h1>Rain stops work. It shouldn’t stop pay.</h1>
+          <div className="st-hero-foot"><p>GigKavach watches the weather for delivery riders. When the city stops, it pays them, and nobody fills in a form.</p><button type="button" className="st-button" onClick={() => goTo(1)}>See how it works</button></div>
+        </div></section>
+
+        <section data-chapter className="st-see"><div className="st-stick st-pad"><div className="st-head"><h2>The same street, seen two ways</h2><p>Ravi sees rain. GigKavach sees how risky the road is. Move the lens to compare.</p></div><Lens /></div></section>
+
+        <section data-chapter className="st-score"><div className="st-stick st-pad">
+          <div className="st-score-text"><h2>At 65, cover starts working</h2><p>Every five minutes, five signals become one score for each area.</p>
+            <ul>{SIGNALS.map(([n, v], i) => <li key={n} style={{ '--v': v, '--i': i }}><span>{n}</span><i /></li>)}</ul>
+            <p className="st-alert">An official red alert sets the score to 95. Cover is on.</p></div>
+          <div className="st-dial"><strong ref={score}>12</strong><span>out of 100</span></div>
+        </div></section>
+
+        <section data-chapter className="st-day"><div className="st-stick"><div className="st-track"><div className="st-day-title"><h2>One afternoon for Ravi</h2><p>An example. Keep scrolling to move through his day.</p></div>
+          {MOMENTS.map(([time, title, text, art]) => <article key={time}><time>{time}</time><div className="st-art">{art}</div><h3>{title}</h3><p>{text}</p></article>)}</div></div></section>
+
+        <section data-chapter className="st-checks st-pad"><div className="st-head"><h2>Four questions before money moves</h2><p>They take under a second, and Ravi doesn’t have to answer any of them.</p></div>
+          {CHECKS.map(([q, a, art], i) => <article key={q} className="st-check" style={{ '--i': i }}><div><h3>{q}</h3><p>{a}</p></div>{art}</article>)}</section>
+
+        <section data-chapter className="st-money"><div className="st-stick"><h2 className="st-money-title">Follow the money</h2><div className="st-space">
+          {GATES.map(([t, d]) => <div key={t} className="st-gate"><h3>{t}</h3><p>{d}</p></div>)}
+          <div className="st-gate st-phone"><div className="st-phone-top">GigKavach</div><div className="st-message"><img src="/story/receipt.jpg" alt="" loading="lazy" /><strong>₹200.00, paid</strong><span>Sent to: ra•••@upi</span></div><p>Ravi’s phone</p></div>
+        </div></div></section>
+
+        <section data-chapter className="st-plan"><div className="st-stick st-pad"><Cover /></div></section>
+        <section data-chapter className="st-look"><Board /></section>
+      </main>
+    </div>
+  );
+}

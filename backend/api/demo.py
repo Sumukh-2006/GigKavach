@@ -39,9 +39,9 @@ class Phone(BaseModel):
 
 
 @router.post("/skip-wait")
-async def skip_wait(body: Phone):
-    if not await demo.skip_wait(body.phone):
-        raise HTTPException(409, "This sample worker isn't waiting for cover to start")
+async def skip_wait(body: Phone, user: dict = Depends(staff)):
+    if not await demo.skip_wait(body.phone, admin=user["role"] == "admin"):
+        raise HTTPException(409, "This worker isn't waiting for cover to start")
     return {"status": "covered"}
 
 

@@ -1,7 +1,8 @@
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=UTC
 WORKDIR /app
-RUN useradd --create-home app
+# libfribidi lets Pillow join Indian letters correctly on the chat cards.
+RUN apt-get update && apt-get install -y --no-install-recommends libfribidi0 && rm -rf /var/lib/apt/lists/* && useradd --create-home app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: --root-user-action=ignore -r requirements.txt
 

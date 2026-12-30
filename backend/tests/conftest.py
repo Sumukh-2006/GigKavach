@@ -9,6 +9,9 @@ os.environ.update(
     MYSQL_DATABASE=f"gigkavach_test_{RUNNER}",
     REDIS_DB=str(int(RUNNER[2:]) + 1),
     LIVE_SIGNALS="false",
+    CHAT_CHANNEL="simulator",
+    TELEGRAM_BOT_TOKEN="0:test",  # never the real one
+    PUBLIC_WEB_URL="http://localhost:8080",
     ADMIN_PASSWORD="admin-pass-123",
     DEMO_PASSWORD="demo-pass-123",
 )

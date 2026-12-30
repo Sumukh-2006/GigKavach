@@ -69,7 +69,7 @@ async def main():
     leader, leading = Leader(name), False
     beat = asyncio.create_task(beat_forever("scheduler", name, lambda: "in charge" if leading else "standing by"))
     done = {task: slot(clock.utcnow(), minutes) for minutes, task in TASKS if task is daily}
-    offset, telegram = 0, None
+    telegram = None
     log.info("scheduler %s ready", name)
     while not stop.is_set():
         try:
@@ -83,12 +83,16 @@ async def main():
                     await task(now)
                     done[task] = slot(now, minutes)
             if leading and get_settings().CHAT_CHANNEL == "telegram" and (telegram is None or telegram.done()):
-                from channels.telegram import poll
-                if telegram and not telegram.exception():
-                    offset = telegram.result()
-                telegram = asyncio.create_task(poll(offset))
+                from channels.telegram import listen
+                if telegram and not telegram.cancelled() and telegram.exception():
+                    log.error("Telegram listener stopped", exc_info=telegram.exception())
+                telegram = asyncio.create_task(listen())
+            elif telegram and not leading:
+                telegram.cancel()  # Telegram allows one listener, so the new leader takes over
         except db.DatabaseDown:
             leading = False
+            if telegram:
+                telegram.cancel()
             log.warning("main database unavailable; waiting")
         except Exception:
             log.exception("scheduled task failed; it will be tried again")
@@ -97,6 +101,8 @@ async def main():
         except asyncio.TimeoutError:
             pass
     beat.cancel()
+    if telegram:
+        telegram.cancel()
     await leader.close()
     await cache.close()
     await db.dispose()

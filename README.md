@@ -33,6 +33,12 @@ When heavy rain, extreme heat or gridlock hits, delivery workers lose income and
   </tr>
 </table>
 
+## The story page
+
+The home page tells one rainy afternoon as you scroll: rain becomes words, then a score, then a rider's day, then a payment. It is about 13 KB of code with no 3D library, and it has plain versions for people who prefer less motion or whose browser has no WebGL.
+
+<img src="docs/assets/preview-website.png" width="100%" alt="Eight moments from the story page, from a stormy night to a clear morning">
+
 ## Inside the app
 
 <table>
@@ -76,6 +82,8 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 | Area scores from cache, 95th percentile | 18 ms | 50 ms |
 | Dashboard with 20 users, 95th percentile | 47 ms | 300 ms |
 | Chat reply delivered, 95th percentile | 206 ms | 1,000 ms |
+| Bot reply, 40 people typing without pause, median | 1.6 s | Telegram allows 30 messages a second |
+| Story page on a processor slowed 4 times | 60 frames a second | 40 |
 | Payouts a minute, mock gateway, 1 / 2 / 4 workers | 14,061 / 24,406 / 34,230 | 500 |
 
 **What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
@@ -89,11 +97,13 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 198 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 319 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
 npm run e2e                              # full journeys in Chrome; the project must be running
 python3 scripts/failure-test.py          # breaks things on purpose
 scripts/load-test.sh                     # measures speed, then resets the demo data
+scripts/stress-bot.sh                    # 60 people at once, on a stand-in for Telegram
+cd frontend && npm run stress            # smoothness, memory and a crowd of 300
 ```
 
 ## Who built it

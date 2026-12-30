@@ -5,6 +5,7 @@ import { Layout } from './components/layout/Layout';
 import Login from './pages/Login';
 
 const page = (load) => lazy(load);
+const Story = page(() => import('./story/Story'));
 const Dashboard = page(() => import('./pages/Dashboard'));
 const Heatmap = page(() => import('./pages/Heatmap'));
 const Workers = page(() => import('./pages/Workers'));
@@ -22,6 +23,7 @@ export default function App() {
     <ToastProvider>
       <Suspense fallback={<div className="p-6"><Loaded from={{ loading: true }} /></div>}>
         <Routes>
+          <Route path="/" element={<Story />} />
           <Route path="/login" element={<Login />} />
           <Route path="/worker/*" element={<WorkerApp />} />
           <Route path="/link/:token/:page" element={<SharedLink />} />

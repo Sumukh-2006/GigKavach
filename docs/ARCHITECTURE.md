@@ -80,3 +80,12 @@ The backend is one codebase that runs as three kinds of process, so a slow weath
 | `scripts/` | Setup, tests, backup, restore and hosting |
 
 A backup is saved to `backups/` every hour and the newest 24 are kept. Restore one with `scripts/restore.sh`.
+
+## The chat's design
+
+`services/chat/views.py` decides what a message looks like once: title, progress, timeline, buttons and picture. Telegram and the website's simulator both draw that same view. Phones linked to Telegram use Telegram; every other phone uses the simulator.
+
+- **One message for the form.** Sign-up edits a single message, so the chat stays short and no ID number is left in it. Receipts are separate and never edited.
+- **Pictures** are drawn by `cards.py` in about 40 ms and 60 KB, in all five scripts.
+- **One speed limit for all workers.** They share a counter in Redis, five messages per fifth of a second, because Telegram allows about 30 a second. If Telegram asks for a longer wait, the message goes back in the queue instead of holding a job past its 60-second lock.
+- **Names** taken from Telegram appear only on that person's own card. The dashboard shows "Worker 1234".

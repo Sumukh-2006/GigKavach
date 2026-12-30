@@ -58,7 +58,8 @@ test('a new worker joins in chat, a storm hits, and the same amount shows everyw
 
   await page.getByRole('link', { name: 'Chat simulator' }).click();
   await page.getByRole('button', { name: new RegExp(`Worker ${phone.slice(-4)}`) }).click();
-  const paid = page.getByText(/₹[\d.,]+/).filter({ hasText: /UPI|MOCK|paid|sent/i }).last();
+  await expect(page.getByAltText(/^payout card/)).toBeVisible();
+  const paid = page.locator('strong').filter({ hasText: /^₹[\d.,]+, paid$/ }).last();
   await expect(paid).toBeVisible();
   const amount = (await paid.textContent()).match(/₹([\d,]+(?:\.\d+)?)/)[1].replace(/,/g, '');
   await shot(page, 'chat-paid');
@@ -76,14 +77,16 @@ test('a worker signs in with a code from chat and sees only their own page', asy
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin);
   await admin.goto('/simulator');
-  await admin.getByRole('button', { name: /Bengaluru|Koramangala|Indiranagar/ }).first().click();
+  await admin.getByRole('button', { name: /Bengaluru|Koramangala|Indiranagar/ }).filter({ hasNotText: 'Telegram' }).first().click();
   const heading = await admin.getByText('Chat simulator, as').textContent();
   const contacts = await admin.evaluate(async () => (await (await fetch('/api/v1/chat/contacts', { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()));
   const me = contacts.find((c) => heading.includes(c.name));
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 12.936, longitude: 77.625 }, permissions: ['geolocation'] })).newPage();
   await phone.goto('/worker');
   await phone.getByLabel('Phone number').fill(me.phone.slice(3));
+  const codes = admin.getByText(/\b\d{6}\b/); const before = await codes.count();
   await phone.getByRole('button', { name: 'Send code' }).click();
+  await expect.poll(() => codes.count()).toBeGreaterThan(before); // not the code from an earlier login
   const code = (await admin.getByText(/\b\d{6}\b/).last().textContent()).match(/\b\d{6}\b/)[0];
   await phone.getByLabel('Code').fill(code);
   await phone.getByRole('button', { name: 'Open my page' }).click();
@@ -146,4 +149,38 @@ test('with the server off, the recorded storm still plays', async ({ page }) => 
     await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   }
+});
+
+test('the story opens, moves chapter by chapter, and leads into the app', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Rain stops work/);
+  await page.waitForSelector('.story[data-ready]:not([data-plain])');
+  for (const [name, heading] of [['What the rider can’t see', 'The same street'], ['When cover starts', 'At 65'], ['One afternoon', 'One afternoon'], ['The checks', 'Four questions'], ['Follow the money', 'Follow the money'], ['Your cover', 'Choose how much'], ['Look around', 'Look around']]) {
+    await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name }).click();
+    await expect(page.getByRole('heading', { level: 2, name: heading })).toBeInViewport();
+    await expect(page.locator('.st-rail [aria-current]')).toContainText(name);
+  }
+  const tile = page.locator('.st-tile').first(); const before = (await tile.boundingBox()).x;
+  const board = await page.locator('.st-board').boundingBox(); const y = Math.min(board.y + 200, 600);
+  await page.mouse.move(700, y); await page.mouse.down(); await page.mouse.move(540, y + 30, { steps: 6 }); await page.mouse.up();
+  await expect(page).toHaveURL(/\/$/); // dragging doesn't open the tile under the pointer
+  expect(Math.abs((await tile.boundingBox()).x - before)).toBeGreaterThan(80);
+  await page.getByRole('navigation', { name: 'All pages' }).getByRole('link', { name: 'Payouts' }).click();
+  await expect(page).toHaveURL(/login/);
+  expect(problems).toEqual([]);
+});
+
+test('the story works with less motion, and without WebGL', async ({ browser }) => {
+  const calm = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
+  await calm.goto('/');
+  await calm.waitForSelector('.story[data-ready]');
+  await calm.getByText('Seconds later').scrollIntoViewIfNeeded();
+  await expect(calm.getByText('Seconds later')).toBeInViewport();
+  const plain = await (await browser.newContext()).newPage();
+  await plain.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await plain.goto('/');
+  await expect(plain.locator('.story[data-plain]')).toBeVisible();
+  const title = await plain.getByRole('heading', { level: 1 }).boundingBox();
+  expect(title.height).toBeGreaterThan(60);
 });

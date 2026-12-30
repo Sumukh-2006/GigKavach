@@ -27,11 +27,21 @@ storm[0].ms = 0;
 await new Promise((r) => setTimeout(r, 20000)); // let the short-lived dashboard cache expire
 
 const get = {};
-const save = async (path) => (get[path] = await call('GET', path));
+// Real people who joined through Telegram are left out: this file is public.
+const save = async (path) => {
+  const answer = await call('GET', path);
+  if (path.startsWith('/workers?')) answer.items = answer.items.filter((w) => w.sample);
+  return (get[path] = answer);
+};
 for (const path of ['/dashboard', '/zones', '/health/detail', '/notifications', '/settings', '/calendar', '/jobs/dead', '/analytics?weeks=4', '/analytics?weeks=8', '/fraud', '/appeals', '/phone-changes', '/chat/contacts',
   ...['review', 'blocked', 'approved'].map((s) => `/claims?page=1&size=20&status=${s}`), ...['paid', 'retrying', 'on_hold', 'lapsed'].map((s) => `/payouts?page=1&size=20&status=${s}`)]) await save(path);
 for (const z of get['/zones']) await save(`/zones/${z.pincode}`);
 for (const kind of ['workers', 'payouts']) for (const page of [1, 2, 3]) for (const item of (await save(`/${kind}?page=${page}&size=20`)).items) await save(`/${kind}/${item.id}`);
 for (const c of get['/chat/contacts'].slice(0, 15)) await save(`/chat/${c.phone}/messages`);
+for (const c of get['/chat/contacts'].slice(0, 3)) for (const m of get[`/chat/${c.phone}/messages`].messages.filter((x) => x.view?.card)) {
+  const path = `/chat/${c.phone}/cards/${m.id}`;
+  const picture = await fetch(base + path, { headers: { Authorization: `Bearer ${token}` } });
+  if (picture.ok) get[path] = `data:image/jpeg;base64,${Buffer.from(await picture.arrayBuffer()).toString('base64')}`;
+}
 writeFileSync('public/recorded.json', JSON.stringify({ recorded_at: new Date().toISOString(), get, storm }));
 console.log(`Saved ${Object.keys(get).length} pages and ${storm.length} storm steps`);

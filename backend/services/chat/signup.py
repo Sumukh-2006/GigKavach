@@ -35,67 +35,89 @@ async def list_prices() -> list[dict]:
             for p in await db.fetch("SELECT * FROM plans ORDER BY weekly_price")]
 
 
+STEPS = ("language", "platform", "shift", "id", "upi", "pincodes", "plan", "pay")
+MAX_AREAS = 5
+
+
+async def _question(s: dict):
+    """The message that asks for the current step: (kind, values)."""
+    step, language, values = s["step"], s["language"], {"signup": True}
+    if step == "pincodes":
+        values |= dict(city=s.get("city"), picked=s.get("picked", []))
+    elif step == "plan":
+        values["plans"] = plan_text(await list_prices(), language)
+    elif step == "pay":
+        quote = next(q for q in await list_prices() if q["plan"] == s["plan"])
+        values |= dict(name=quote["name"], price=f"{quote['price']:g}")
+    kind = dict(language="welcome", platform="ask_platform", shift="ask_shift", id="ask_verification", upi="ask_upi", pincodes="ask_pincode",
+                plan="ask_plan", pay="ask_payment")[step]
+    return kind, values
+
+
 async def start(phone: str):
     await state.save(phone, {"flow": "signup", "step": "language", "language": "en"})
-    return "welcome", "en", {}
+    return "welcome", "en", {"signup": True}
 
 
 async def answer(phone: str, text: str, s: dict, network: str | None, sample: bool):
     """Returns (message kind, language, values, error kind or None, error values)."""
-    language, step = s["language"], s["step"]
+    step = s["step"]
 
-    async def ask(next_step: str, kind: str, **values):
-        s["step"] = next_step
+    async def ask(next_step: str, **changes):
+        s.update(changes, step=next_step)
         await state.save(phone, s)
+        kind, values = await _question(s)
         return kind, s["language"], values, None, {}
 
+    async def again(error: str, **values):
+        kind, own = await _question(s)
+        return kind, s["language"], own, error, values
+
+    if text.upper() == "BACK":
+        if step == "pincodes" and s.get("city"):
+            return await ask(step, city=None)
+        return await ask(STEPS[max(0, STEPS.index(step) - 1)])
     if step == "language":
-        if choice := pick(text, LANGUAGES):
-            s["language"] = choice
-            return await ask("platform", "ask_platform")
-        return "welcome", language, {}, "invalid_choice", {}
+        choice = pick(text, LANGUAGES)
+        return await ask("platform", language=choice) if choice else await again("invalid_choice")
     if step == "platform":
-        if choice := pick(text, ("zomato", "swiggy")):
-            s["platform"] = choice
-            return await ask("shift", "ask_shift")
-        return "ask_platform", language, {}, "invalid_choice", {}
+        choice = pick(text, ("zomato", "swiggy"))
+        return await ask("shift", platform=choice) if choice else await again("invalid_choice")
     if step == "shift":
-        if choice := pick(text, SHIFT_ORDER):
-            s["shift"] = choice
-            return await ask("id", "ask_verification")
-        return "ask_shift", language, {}, "invalid_choice", {}
+        choice = pick(text, SHIFT_ORDER)
+        return await ask("id", shift=choice) if choice else await again("invalid_choice")
     if step == "id":
         digits = re.sub(r"\s", "", text)
-        if re.fullmatch(r"\d{12}", digits):
-            s["id_masked"] = "X" * 8 + digits[-4:]
-            return await ask("upi", "ask_upi")
-        return "ask_verification", language, {}, "invalid_id", {}
+        return await ask("upi", id_masked="X" * 8 + digits[-4:]) if re.fullmatch(r"\d{12}", digits) else await again("invalid_id")
     if step == "upi":
-        if UPI.match(text.strip()):
-            s["upi"] = text.strip()
-            return await ask("pincodes", "ask_pincode")
-        return "ask_upi", language, {}, "invalid_upi", {}
+        return await ask("pincodes", upi=text.strip()) if UPI.match(text.strip()) else await again("invalid_upi")
     if step == "pincodes":
-        wanted = list(dict.fromkeys(re.findall(r"\S+", text.replace(",", " "))))[:5]
-        known = {z["pincode"]: z for z in await areas.everything()}
-        bad = [p for p in wanted if p not in known]
-        if wanted and not bad:
-            s["pincodes"] = wanted
-            return await ask("plan", "ask_plan", plans=plan_text(await list_prices(), language))
-        near = [z for z in known.values() if bad and z["pincode"][:2] == bad[0][:2]] or list(known.values())
-        return "ask_pincode", language, {}, "invalid_pincode", dict(bad=", ".join(bad)[:60] or "?", known=", ".join(
-            f"{z['area']} {z['pincode']}" for z in near[:5]))
+        return await _areas(text, s, ask, again)
     if step == "plan":
-        quotes = await list_prices()
-        if choice := pick(text, quotes):
-            s["plan"] = choice["plan"]
-            return await ask("pay", "ask_payment", name=choice["name"], price=f"{choice['price']:g}")
-        return "ask_plan", language, dict(plans=plan_text(quotes, language)), "invalid_choice", {}
+        choice = pick(text, await list_prices())
+        return await ask("pay", plan=choice["plan"]) if choice else await again("invalid_choice")
     # step == "pay"
     if text.strip().upper() != "PAY":
-        quote = next(q for q in await list_prices() if q["plan"] == s["plan"])
-        return "ask_payment", language, dict(name=quote["name"], price=f"{quote['price']:g}"), "invalid_choice", {}
+        return await again("invalid_choice")
     return (*await finish(phone, s, network, sample), None, {})
+
+
+async def _areas(text: str, s: dict, ask, again):
+    """Areas can be typed as pin codes, or picked with buttons: a city, then its areas, then DONE."""
+    known, picked = {z["pincode"]: z for z in await areas.everything()}, s.get("picked", [])
+    if text.upper().startswith("CITY ") and (city := next((z["city"] for z in known.values() if z["city"].upper() == text[5:].strip().upper()), None)):
+        return await ask("pincodes", city=city)
+    if text.startswith("+") and text[1:] in known:
+        pin = text[1:]
+        return await ask("pincodes", city=known[pin]["city"], picked=[p for p in picked if p != pin] if pin in picked else (picked + [pin])[:MAX_AREAS])
+    if text.upper() == "DONE" and picked:
+        return await ask("plan", pincodes=picked)
+    wanted = list(dict.fromkeys(re.findall(r"\S+", text.replace(",", " "))))[:MAX_AREAS]
+    bad = [p for p in wanted if p not in known]
+    if wanted and not bad:
+        return await ask("plan", pincodes=wanted, picked=wanted)
+    near = [z for z in known.values() if bad and z["pincode"][:2] == bad[0][:2]] or list(known.values())
+    return await again("invalid_pincode", bad=", ".join(bad)[:60] or "?", known=", ".join(f"{z['area']} {z['pincode']}" for z in near[:5]))
 
 
 async def finish(phone: str, s: dict, network: str | None, sample: bool):
@@ -111,7 +133,7 @@ async def finish(phone: str, s: dict, network: str | None, sample: bool):
                      st="held" if held else "active", net=network, sample=sample, n=now)
         for i, pin in enumerate(s["pincodes"], 1):
             await db.run(c, "INSERT INTO worker_pincodes VALUES (:w, :p, :i)", w=worker_id, p=pin, i=i)
-    policy = await policies.buy(worker_id, s["plan"])
+    policy = await policies.buy(worker_id, s["plan"], list_price=True)
     await state.clear(phone)
     if held:
         return "signup_held", s["language"], {}

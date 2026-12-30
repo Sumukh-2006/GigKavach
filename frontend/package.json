@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
+    "stress": "node scripts/stress-site.mjs",
     "record": "node scripts/record-demo.mjs"
   },
   "dependencies": {

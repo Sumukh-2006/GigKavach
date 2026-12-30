@@ -79,6 +79,13 @@ class Client {
   }
 
   get(path) { return this.request('GET', path); }
+  /** A picture that needs the login, as an address an <img> can use. */
+  async image(path) {
+    if (recording.isOn()) return recording.answer('GET', path);
+    const response = await send(path, 'GET', undefined, this.headers());
+    if (!response.ok) throw new ApiError('The picture could not be loaded.', response.status);
+    return URL.createObjectURL(await response.blob());
+  }
   post(path, body = {}) { return this.request('POST', path, body); }
   put(path, body) { return this.request('PUT', path, body); }
   delete(path) { return this.request('DELETE', path); }

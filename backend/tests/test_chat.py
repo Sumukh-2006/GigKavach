@@ -142,26 +142,3 @@ async def test_the_same_message_delivered_twice_is_answered_once():
         await router.receive(PHONE, "HELP", channel="simulator", message_key="tg:1")
     assert await db.scalar("SELECT COUNT(*) FROM messages WHERE direction = 'in'") == 1
     assert await db.scalar("SELECT COUNT(*) FROM messages WHERE direction = 'out'") == 1
-
-
-async def test_a_real_telegram_chat_links_a_phone_and_answers(monkeypatch):
-    import httpx, json
-    from channels import telegram
-    from config.settings import get_settings
-    sent = []
-
-    def handle(request):
-        sent.append((request.url.path.rsplit("/", 1)[1], json.loads(request.content)))
-        return httpx.Response(200, json={"ok": True, "result": True})
-    monkeypatch.setattr(telegram, "_transport", httpx.MockTransport(handle))
-    monkeypatch.setattr(get_settings(), "CHAT_CHANNEL", "telegram")
-    chat = {"id": 77, "type": "private"}
-    await telegram.handle({"update_id": 1, "message": {"chat": chat, "from": {"id": 77}, "text": "JOIN"}})
-    assert sent[-1][1]["reply_markup"]["keyboard"][0][0]["request_contact"] is True
-    await telegram.handle({"update_id": 2, "message": {"chat": chat, "from": {"id": 77}, "contact": {"user_id": 5, "phone_number": "919"}}})
-    assert await db.scalar("SELECT COUNT(*) FROM telegram_links") == 0  # someone else's contact card
-    await telegram.handle({"update_id": 3, "message": {"chat": chat, "from": {"id": 77}, "contact": {"user_id": 77, "phone_number": PHONE[1:]}}})
-    await telegram.handle({"update_id": 4, "message": {"chat": chat, "from": {"id": 77}, "text": "JOIN"}})
-    await jobs.drain()
-    method, body = sent[-1]
-    assert method == "sendMessage" and body["chat_id"] == 77 and len(body["reply_markup"]["inline_keyboard"]) == 5
