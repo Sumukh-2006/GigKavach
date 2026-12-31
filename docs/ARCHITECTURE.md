@@ -38,7 +38,9 @@ The backend is one codebase that runs as three kinds of process, so a slow weath
 - A claim in review gets half at once. An admin has 48 hours to decide; after that the rest is paid automatically.
 - A failed UPI payment is tried three times, 40 minutes apart, then held 48 hours for a corrected UPI ID.
 
-**A known limit of the score:** with the city weights the team chose, extreme rain alone reaches only 30 to 40 points. A storm needs other signals too, or an official NDMA alert rated Extreme, which sets the score to 95.
+**Two things pay without the other signals:** with the city weights the team chose, one extreme signal can't reach 65. So very heavy rain (over 50 mm in an hour, or 115.6 mm in 24 hours) lifts the score to the level that pays, and an official NDMA alert rated Extreme sets it to 95. After a very wet day, cover lasts until the 24-hour total falls again.
+
+**A known limit:** free weather data misses most city cloudbursts. [Three years of real weather](test-results/weather-replay.md) show how many; rain gauge readings would be needed to fix it.
 
 **What the fraud check looks at**
 
