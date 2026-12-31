@@ -24,7 +24,7 @@
 
 ## Watch it in 76 seconds
 
-<a href="docs/assets/gigkavach.mp4"><img src="docs/assets/video.jpg" width="100%" alt="Play the video: the idea, then recordings of the real app"></a>
+https://github.com/user-attachments/assets/34d6ef26-c0e9-42ae-8da6-fff5d70627ac
 
 The recordings are of the real app. The storm that pays 13 riders plays at normal speed.
 
