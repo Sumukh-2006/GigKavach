@@ -1,86 +1,48 @@
-import { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Guard } from './components/common/Guard';
+import { Loaded, ToastProvider } from './components/common/ui';
+import { Cursor } from './components/cursor/Cursor';
 import { Layout } from './components/layout/Layout';
-import { Dashboard } from './pages/Dashboard';
-import { Workers } from './pages/Workers';
-import { Payouts } from './pages/Payouts';
-import { Fraud } from './pages/Fraud';
-import { Settings } from './pages/Settings';
-import { Heatmap } from './pages/Heatmap';
-import { Analytics } from './pages/Analytics';
 import Login from './pages/Login';
-import ProtectedRoute from './components/ProtectedRoute';
-import { JudgeConsole } from './components/demo/JudgeConsole';
 
-// Protected Layout wrapper
-const ProtectedLayout = ({ children }) => {
-  return (
-    <ProtectedRoute>
-      {children}
-      <JudgeConsole />
-    </ProtectedRoute>
-  );
-};
-
-// Dashboard Layout wrapper with navigation
-const DashboardLayout = () => {
-  const [activePage, setActivePage] = useState('dashboard');
-
-  const renderPage = () => {
-    switch (activePage) {
-      case 'dashboard':
-        return <Dashboard />;
-      case 'heatmap':
-        return <Heatmap />;
-      case 'workers':
-        return <Workers />;
-      case 'payouts':
-        return <Payouts />;
-      case 'analytics':
-        return <Analytics />;
-      case 'fraud':
-        return <Fraud />;
-      case 'settings':
-        return <Settings />;
-      default:
-        return <Dashboard />;
-    }
-  };
-
-  return (
-    <Layout activePage={activePage} onNavigate={setActivePage}>
-      {renderPage()}
-    </Layout>
-  );
-};
+const page = (load) => lazy(load);
+const Story = page(() => import('./story/Story'));
+const Dashboard = page(() => import('./pages/Dashboard'));
+const Heatmap = page(() => import('./pages/Heatmap'));
+const Workers = page(() => import('./pages/Workers'));
+const Payouts = page(() => import('./pages/Payouts'));
+const Analytics = page(() => import('./pages/Analytics'));
+const Fraud = page(() => import('./pages/Fraud'));
+const Demo = page(() => import('./pages/Demo'));
+const Simulator = page(() => import('./pages/Simulator'));
+const Settings = page(() => import('./pages/Settings'));
+const WorkerApp = page(() => import('./pages/worker/WorkerApp'));
+const SharedLink = page(() => import('./pages/worker/SharedLink'));
 
 export default function App() {
-
-  // Initialize dark mode from localStorage
-  useEffect(() => {
-    const darkMode = localStorage.getItem('darkMode');
-    if (darkMode === 'true' || (!darkMode && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      document.documentElement.classList.add('dark');
-    }
-  }, []);
-
   return (
-    <Routes>
-      {/* Public Routes */}
-      <Route path="/login" element={<Login />} />
-      
-      {/* Protected Routes */}
-      <Route
-        path="/*"
-        element={
-          <ProtectedLayout>
-            <DashboardLayout />
-          </ProtectedLayout>
-        }
-      />
-      
-      {/* Redirect root to login */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
-    </Routes>
+    <ToastProvider><Cursor /><Guard>
+      <Suspense fallback={<div className="p-6"><Loaded from={{ loading: true }} /></div>}>
+        <Routes>
+          <Route path="/" element={<Story />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/worker/*" element={<WorkerApp />} />
+          <Route path="/link/:token/:page" element={<SharedLink />} />
+          <Route element={<Layout />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/heatmap" element={<Heatmap />} />
+            <Route path="/workers" element={<Workers />} />
+            <Route path="/payouts" element={<Payouts />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/fraud" element={<Fraud />} />
+            <Route path="/demo" element={<Demo />} />
+            <Route path="/simulator" element={<Simulator />} />
+            <Route path="/settings" element={<Settings />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
+    </Guard></ToastProvider>
   );
 }
