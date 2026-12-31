@@ -161,7 +161,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 
 - [Architecture](docs/ARCHITECTURE.md): the parts, the payout rules and what happens when each part fails
 - [Viva notes](docs/VIVA.md): each DBMS and distributed systems idea, where it is in the code, and how to show it
-- [API reference](docs/API.md) · [Hosting it](docs/HOSTING.md) · [Test results](docs/test-results/)
+- [API reference](docs/API.md) · [Hosting it](docs/HOSTING.md) · [Live demo manual](docs/DEMO.pdf) · [Test results](docs/test-results/)
 
 ### Tests
 
