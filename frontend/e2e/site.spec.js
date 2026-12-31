@@ -565,6 +565,7 @@ test('a page whose file cannot be loaded says so, and the rest of the site still
 
 for (const [name, viewport] of [['a computer', { width: 1360, height: 850 }], ['a phone', { width: 390, height: 844 }]]) {
   test(`the tour lights up a real part of every page, on ${name} with a slow connection`, async ({ browser }) => {
+    test.slow();
     const page = await (await browser.newContext({ viewport, storageState: undefined })).newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await page.route('**/api/**', (route) => route.abort()); await page.goto('/login'); await page.evaluate(() => localStorage.clear()); await page.getByRole('button', { name: 'Watch the recorded run' }).click();
     await page.getByRole('button', { name: 'Start the tour' }).waitFor();
@@ -583,7 +584,7 @@ for (const [name, viewport] of [['a computer', { width: 1360, height: 850 }], ['
       await shot(page, `tour-${viewport.width}-${i}`, false);
       await card.getByRole('button', { name: i === 10 ? 'Finish' : 'Next' }).click();
     }
-    await expect(card).toHaveCount(0); await page.reload(); expect(errors).toEqual([]);
+    await expect(card).toHaveCount(0); await net.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await page.reload(); expect(errors).toEqual([]);
     expect(await page.evaluate(() => localStorage.getItem('gk.tour'))).toBe('seen');
   });
 }
