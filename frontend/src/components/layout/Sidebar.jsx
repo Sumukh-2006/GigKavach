@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, LogOut, PanelLeft, X } from 'lucide-react';
+import { BookOpen, Compass, LogOut, PanelLeft, X } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -30,7 +30,7 @@ function usePeek(wait) {
 }
 
 /** Folded, it keeps only the icons; the names stay for screen readers and in the previews. */
-export function Sidebar({ user, isOpen, folded, onFold, onClose, onLogout }) {
+export function Sidebar({ user, isOpen, folded, onFold, onClose, onLogout, onTour }) {
   const { data } = useOverview(); const { pathname } = useLocation(); const calm = useReducedMotion(); const nav = useRef(null); const drop = useRef(null); const shut = useRef(null);
   const peek = usePeek(folded ? 90 : 550); const magnet = useMagnet(); useLiquid(nav, drop, pathname);
   useEffect(() => {
@@ -53,6 +53,7 @@ export function Sidebar({ user, isOpen, folded, onFold, onClose, onLogout }) {
         </nav>
         <div className="side-foot">
           <button type="button" onClick={onFold} aria-label={folded ? 'Unfold the menu' : 'Fold the menu'} title={folded ? 'Unfold the menu' : undefined} className="side-link side-fold"><PanelLeft aria-hidden /><span className="side-name">Fold the menu</span></button>
+          <button type="button" onClick={() => { onClose(); onTour(); }} aria-label="Take the tour" title={folded ? 'Take the tour' : undefined} className="side-link"><Compass aria-hidden /><span className="side-name">Take the tour</span></button>
           <Link to="/" aria-label="How GigKavach works" title={folded ? 'How GigKavach works' : undefined} className="side-link"><BookOpen aria-hidden /><span className="side-name">How GigKavach works</span></Link>
           <div className="side-me"><div className="side-face" aria-hidden="true">{user.name[0]}</div>
             <div className="side-name"><p className="text-sm font-semibold truncate !text-white">{user.name}</p>{user.role !== user.name.toLowerCase() && <p className="text-xs !text-gray-300">{user.role === 'demo' ? 'Demo visitor' : titled(user.role)}</p>}</div>

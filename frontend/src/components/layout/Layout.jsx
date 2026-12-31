@@ -9,6 +9,7 @@ import { useReadOnly, useSession } from '../../hooks/useSession';
 import { at } from '../../utils/format';
 import { Guard } from '../common/Guard';
 import { Loaded } from '../common/ui';
+import { useTour } from '../tour/useTour';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { Sky } from './Sky';
@@ -23,6 +24,7 @@ export function Layout() {
   const [folded, setFolded] = useState(() => localStorage.getItem('gk.menu') === 'folded');
   const fold = () => { localStorage.setItem('gk.menu', folded ? 'open' : 'folded'); setFolded(!folded); };
   const shut = useCallback(() => setMenu(false), []);
+  const [tour, startTour] = useTour();
   const session = useSession(staff);
   const readOnly = useReadOnly();
   const go = useNavigate();
@@ -34,14 +36,15 @@ export function Layout() {
   return (
     <LiveProvider><OverviewProvider><LazyMotion features={features} strict><MotionConfig reducedMotion="user">
       <div className="app flex min-h-screen">
-        <Sidebar user={user} isOpen={menu} folded={folded} onFold={fold} onClose={shut} onLogout={leave} />
+        <Sidebar user={user} isOpen={menu} folded={folded} onFold={fold} onClose={shut} onLogout={leave} onTour={startTour} />
         <div className="relative flex-1 min-w-0"><Sky>
-          <Header menu={menu} onMenu={() => setMenu(true)} onFold={fold} />
+          <Header menu={menu} onMenu={() => setMenu(true)} onFold={fold} onTour={startTour} />
           {recorded && <Banner>Recorded run from {at(recording.recordedAt())}. The live server is off, so nothing here can be changed.</Banner>}
           {readOnly && <Banner kind="warn">The main database is unavailable. You are seeing the standby copy, and changes are paused.</Banner>}
           <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Guard><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></Guard></div></main>
         </Sky>
         </div>
+        {tour}
       </div>
     </MotionConfig></LazyMotion></OverviewProvider></LiveProvider>
   );

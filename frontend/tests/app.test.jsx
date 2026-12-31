@@ -92,7 +92,7 @@ test('demo console turns a step green only when the API says it happened', async
   server.use(http.post(API + '/demo/storm', () => HttpResponse.json({ id: 'run1' }, { status: 202 })),
     http.get(API + '/demo/storm/run1', () => HttpResponse.json({ id: 'run1', pincode: '560034', kind: 'storm', claims: 12, assessed: 0, review: 0, blocked: 0, payouts: 0, paid_count: 0, paid_amount: 0, messages: 0, finished: done === 3, steps: names.map((name, i) => ({ name, done: i < done })) })));
   open('/demo');
-  await userEvent.click(await screen.findByRole('button', { name: /start/i }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
   const step = (await screen.findByText('Claims created')).closest('li');
   expect(within(step).getByLabelText('waiting')).toBeInTheDocument();
   done = 2;

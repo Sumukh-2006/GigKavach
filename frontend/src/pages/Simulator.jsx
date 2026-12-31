@@ -101,7 +101,7 @@ function Phone({ phone, name, telegram, onJoined }) {
 
   return (
     <div className="grid lg:grid-cols-[380px_1fr] gap-6 items-start">
-      <div className="mx-auto w-full max-w-[380px] rounded-[2rem] border-8 border-gray-800 bg-[#dfe9ee] dark:bg-[#0b1a2e] overflow-hidden flex flex-col h-[640px] shadow-2xl">
+      <div data-tour="chat" className="mx-auto w-full max-w-[380px] rounded-[2rem] border-8 border-gray-800 bg-[#dfe9ee] dark:bg-[#0b1a2e] overflow-hidden flex flex-col h-[640px] shadow-2xl">
         <div className="bg-[#0f2d4a] text-white px-4 py-3 flex items-center gap-3"><div className="w-9 h-9 rounded-full bg-[#0a1a30] flex items-center justify-center"><Mark className="h-6" /></div><div><p className="text-sm font-semibold !text-white">GigKavach</p><p className="text-xs !text-white/80">{telegram ? `Telegram chat with ${name}` : `Chat simulator, as ${name}`}</p></div></div>
         {offline && <p className="bg-gray-800 !text-white text-xs px-4 py-1.5 flex items-center gap-2"><WifiOff className="w-3.5 h-3.5" />This phone is offline</p>}
         <div ref={end} className="flex-1 overflow-y-auto p-3 space-y-3" aria-live="polite"><Loaded from={chat} empty="Type JOIN to sign up, or HELP for commands." isEmpty={(d) => !d.messages.length}>{() => messages.map((m, i) => <Bubble key={m.id} m={m} path={`/chat/${phone}`} last={i === messages.length - 1} onSend={telegram ? null : send} />)}</Loaded></div>

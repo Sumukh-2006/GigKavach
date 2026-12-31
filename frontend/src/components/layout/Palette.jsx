@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, Moon, MousePointer2, PanelLeft, Search, Sun, User, Wallet } from 'lucide-react';
+import { Compass, MapPin, Moon, MousePointer2, PanelLeft, Search, Sun, User, Wallet } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { createPortal } from 'react-dom';
@@ -12,7 +12,7 @@ import { GROUPS } from './pages';
 
 const has = (text, words) => words.every((w) => text.toLowerCase().includes(w));
 
-function Box({ onClose, onFold }) {
+function Box({ onClose, onFold, onTour }) {
   const [text, setText] = useState(''); const [query, setQuery] = useState(''); const [at, setAt] = useState(0);
   const go = useNavigate(); const dark = useDark(); const fits = useCursorFits(); const fancy = useCursorOn(); const list = useRef(null);
   useEffect(() => { const t = setTimeout(() => setQuery(text.trim()), 250); return () => clearTimeout(t); }, [text]);
@@ -25,6 +25,7 @@ function Box({ onClose, onFold }) {
     ['Actions', [
       { id: 'dark', name: dark ? 'Use light colours' : 'Use dark colours', what: 'Change the look', Icon: dark ? Sun : Moon, run: () => setDark(!dark) },
       { id: 'fold', name: 'Fold or unfold the menu', what: 'More room for the page', Icon: PanelLeft, run: onFold },
+      { id: 'tour', name: 'Take the tour', what: 'See how it all works in a minute', Icon: Compass, run: onTour },
       ...(fits ? [{ id: 'cursor', name: fancy ? 'Use the plain cursor' : 'Use the GigKavach cursor', what: 'Change the pointer', Icon: MousePointer2, run: () => setPlainCursor(fancy) }] : []),
     ].filter((a) => has(`${a.name} ${a.what}`, words))],
     ['Workers', (found.data?.workers || []).map((w) => ({ id: w.id, name: w.name, what: `${w.phone}, ${w.area}, ${w.city}`, Icon: User, run: to(`/workers?open=${w.id}`) }))],
@@ -52,7 +53,7 @@ function Box({ onClose, onFold }) {
 }
 
 /** Ctrl K or ⌘ K from anywhere: every page, action, worker, area and payment. */
-export function Palette({ onFold }) {
+export function Palette({ onFold, onTour }) {
   const [open, setOpen] = useState(false); const opener = useRef(null); const isOpen = useRef(false);
   const show = useCallback(() => { opener.current = document.activeElement; isOpen.current = true; setOpen(true); }, []);
   const close = useCallback(() => { isOpen.current = false; setOpen(false); opener.current?.focus?.(); }, []);
@@ -67,7 +68,7 @@ export function Palette({ onFold }) {
     <>
       <button type="button" className="palette-open" onClick={show} aria-label="Search or jump to" aria-keyshortcuts="Meta+K Control+K"><Search aria-hidden /><span>Search or jump to</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
       {/* The top bar sits below an open panel, so the box stands outside it. */}
-      {createPortal(<AnimatePresence>{open && <m.div className="palette-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} onPointerDown={(e) => e.target === e.currentTarget && close()}><Box onClose={close} onFold={onFold} /></m.div>}</AnimatePresence>, document.body)}
+      {createPortal(<AnimatePresence>{open && <m.div className="palette-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} onPointerDown={(e) => e.target === e.currentTarget && close()}><Box onClose={close} onFold={onFold} onTour={onTour} /></m.div>}</AnimatePresence>, document.body)}
     </>
   );
 }

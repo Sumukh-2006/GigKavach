@@ -562,3 +562,25 @@ test('a page whose file cannot be loaded says so, and the rest of the site still
   await page.getByRole('link', { name: 'Workers', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Workers' })).toBeVisible();
 });
+
+for (const [name, viewport] of [['a computer', { width: 1360, height: 850 }], ['a phone', { width: 390, height: 844 }]]) {
+  test(`the tour lights up a real part of every page, on ${name}`, async ({ browser }) => {
+    const page = await (await browser.newContext({ viewport, storageState: undefined })).newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+    await page.route('**/api/**', (route) => route.abort()); await page.goto('/login'); await page.evaluate(() => localStorage.clear()); await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+    await page.getByRole('button', { name: 'Start the tour' }).click(); const card = page.getByRole('dialog');
+    for (let i = 1; i <= 10; i += 1) {
+      await expect(card).toContainText(`${i} of 10`);
+      if (i > 1 && i < 10) await expect(page.locator('.tour-light[data-lit="true"]')).toBeVisible();
+      await page.waitForTimeout(900); const [c, l] = [await card.boundingBox(), await page.locator('.tour-light').boundingBox()];
+      expect(c.x >= 0 && c.y >= 0 && c.x + c.width <= viewport.width && c.y + c.height <= viewport.height, `card ${i} is inside the screen`).toBe(true);
+      if (i > 1 && i < 10) { // most of the lit part is on the screen, and the card doesn't hide most of what is
+        const seen = Math.min(l.y + l.height, viewport.height) - Math.max(l.y, 0); expect(seen, `part ${i} is on the screen`).toBeGreaterThan(Math.min(l.height, viewport.height) * 0.45);
+        const over = Math.max(0, Math.min(l.y + l.height, c.y + c.height) - Math.max(l.y, c.y)) * Math.max(0, Math.min(l.x + l.width, c.x + c.width) - Math.max(l.x, c.x)); expect(over / (l.width * seen), `card ${i} leaves its part readable`).toBeLessThan(0.55);
+      }
+      await shot(page, `tour-${viewport.width}-${i}`, false);
+      await card.getByRole('button', { name: i === 10 ? 'Finish' : 'Next' }).click();
+    }
+    await expect(card).toHaveCount(0); await page.reload(); expect(errors).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('gk.tour'))).toBe('seen');
+  });
+}

@@ -46,6 +46,34 @@ Open [gigkavach-live.vercel.app](https://gigkavach-live.vercel.app). The website
 - **Server on:** choose **Look around as a visitor**. No password needed.
 - **Server off:** choose **Watch the recorded run**. You can still start a storm and see it pay.
 
+Then choose **Start the tour**. It walks you through every main page in about a minute.
+
+## How to use it
+
+**1. Take the tour.** It is offered on your first visit. To see it again, choose **Take the tour** in the menu.
+
+**2. Become a rider.** Open **Chat simulator**, choose **New worker**, then **Sign up in one click**, then **Skip the wait** (cover normally starts after 24 hours).
+
+**3. Make it rain.** Open **Demo console**, keep Koramangala as the area and press **Start**. In about ten seconds the rider is paid, and the same amount shows in the chat and on the dashboard.
+
+**4. Look around.**
+
+| Page | Use it to |
+|---|---|
+| Dashboard | See every rider as a building, what was paid today and what needs a person |
+| Heatmap | See the score of each area and what is causing it |
+| Claims & fraud | Approve or block doubtful claims, and answer appeals |
+| Payouts | Open any payment to see its receipt and each step it took |
+| Analytics | Compare what riders pay with what is paid out |
+| Workers | Find a rider and see their cover, claims and payments |
+| Settings | See the plans and the calendar, change the rules and retry failed jobs |
+
+**5. See the rider's side.** Riders use only the chat. They can also open `/worker` on the same address, type their phone number, and sign in with the code sent to their chat.
+
+Visitors can look at everything and start storms. Only the admin can decide claims and change settings.
+
+Press `Ctrl K` (`⌘ K` on a Mac) on any page to find a rider, an area, a payment or a page.
+
 ## The story page
 
 The home page tells one rainy afternoon as you scroll: rain becomes words, then a score, then a rider's day, then a payment. It is about 13 KB of code with no 3D library, and it has plain versions for people who prefer less motion or whose browser has no WebGL.
@@ -83,7 +111,28 @@ sh scripts/setup.sh        # Windows: powershell -ExecutionPolicy Bypass -File s
 
 Open [localhost:8080](http://localhost:8080) and log in as `admin@gigkavach.local`. The script makes a random password and saves it as `ADMIN_PASSWORD` in `.env`.
 
-**Try this first:** Chat simulator → New worker → Sign up in one click → Skip the wait. Then Demo console → Start. In about ten seconds the worker is paid, and the same amount shows in the chat and on the dashboard.
+Then follow [How to use it](#how-to-use-it).
+
+## Connect Telegram
+
+The built-in chat needs no setup. To talk to GigKavach from a real phone, connect your own Telegram bot. It is free and takes about five minutes.
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`. Choose a name, then a username that ends in `bot`.
+2. BotFather replies with a token. Treat it like a password: anyone who has it controls your bot.
+3. Open the `.env` file in the project folder and change these two lines:
+
+   ```
+   CHAT_CHANNEL=telegram
+   TELEGRAM_BOT_TOKEN=paste-your-token-here
+   ```
+
+4. Run `sh scripts/setup.sh` again. It keeps your data and passwords.
+5. On your phone, open your bot, press **Start**, then **Share phone number**, and follow the sign-up. Use made-up ID and UPI details.
+6. To see a payout straight away: sign in to the website as the admin, open **Chat simulator**, choose yourself and press **Skip the wait**. Then open **Demo console**, choose your area and press **Start**. The receipt arrives on your phone.
+
+The bot's menu has your cover, your area's risk, your week, past payouts, shift hours and language. To count as working, start a shift and share your **live** location; a dropped pin does not count.
+
+**If the bot doesn't answer:** check that Docker is running and that both lines in `.env` are saved, then look at `docker compose logs scheduler-1 scheduler-2 | grep -i telegram`. One bot can serve only one running copy of GigKavach, so stop any other copy that uses the same token. To go back to the built-in chat, set `CHAT_CHANNEL=simulator` and run the script again.
 
 ## How it works
 
@@ -116,7 +165,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ```bash
 scripts/test-backend.sh                  # 374 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
-npm run e2e                              # 43 full journeys in Chrome; the project must be running. They start a demo storm
+npm run e2e                              # 45 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
 ../scripts/test-system.sh                # everything together, then every part switched off while it works, on a separate copy (20 minutes)
 python3 ../scripts/check-live.py         # is live data arriving, and is every score right? Only reads
