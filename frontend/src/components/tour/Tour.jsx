@@ -31,7 +31,11 @@ export default function Tour({ onEnd }) {
     let frame; let found = null;
     const follow = () => {
       const ready = !step.page || here.current === step.page; const part = ready && step.part ? document.querySelector(step.part) : null;
-      if (part && part !== found) { found = part; const r = part.getBoundingClientRect(); if (getComputedStyle(part).position !== 'fixed' && !part.closest('.app-top')) window.scrollTo(0, Math.max(0, r.top + window.scrollY - (window.innerWidth < 640 ? 84 : Math.max(84, (window.innerHeight - r.height) / 2.6)))); }
+      if (part && getComputedStyle(part).position !== 'fixed' && !part.closest('.app-top')) {
+        // Scrolls to the part, and again whenever the page around it grows. The person's own scrolling changes neither number.
+        const { top, height } = part.getBoundingClientRect(); const y = top + window.scrollY; const where = `${Math.round(y)} ${Math.round(height)} ${document.documentElement.scrollHeight}`;
+        if (where !== found) { found = where; window.scrollTo(0, Math.max(0, y - (window.innerWidth < 640 ? 84 : Math.max(84, (window.innerHeight - height) / 2.6)))); }
+      }
       const r = part?.getBoundingClientRect(); const lit = r?.width ? r : null;
       if (light.current && card.current) {
         light.current.dataset.lit = Boolean(lit);
