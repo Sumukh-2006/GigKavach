@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { staff } from '../../api/client';
@@ -6,9 +6,9 @@ import { recording } from '../../api/recorded';
 import { LiveProvider } from '../../context/LiveProvider';
 import { OverviewProvider } from '../../context/OverviewProvider';
 import { useReadOnly, useSession } from '../../hooks/useSession';
+import { fetchAhead } from '../../pages/staff';
 import { at } from '../../utils/format';
-import { Guard } from '../common/Guard';
-import { Loaded } from '../common/ui';
+import { Guard, Opening } from '../common/Guard';
 import { useTour } from '../tour/useTour';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -31,6 +31,8 @@ export function Layout() {
   const { pathname } = useLocation();
   const recorded = recording.isOn();
   const user = recorded ? { name: 'Visitor', role: 'demo' } : session;
+  const known = Boolean(user);
+  useEffect(() => { if (!known) return undefined; const soon = setTimeout(fetchAhead, 1500); return () => clearTimeout(soon); }, [known]); // after the first page has what it needs
   if (!user) return <Navigate to="/login" replace />;
   const leave = async () => { if (recorded) recording.stop(); else await staff.logout(); go('/login'); };
   return (
@@ -41,7 +43,7 @@ export function Layout() {
           <Header menu={menu} onMenu={() => setMenu(true)} onFold={fold} onTour={startTour} />
           {recorded && <Banner>Recorded run from {at(recording.recordedAt())}. The live server is off, so nothing here can be changed.</Banner>}
           {readOnly && <Banner kind="warn">The main database is unavailable. You are seeing the standby copy, and changes are paused.</Banner>}
-          <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Guard><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></Guard></div></main>
+          <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Guard><Suspense fallback={<div className="pt-52"><Opening /></div>}><Outlet context={user} /></Suspense></Guard></div></main>
         </Sky>
         </div>
         {tour}

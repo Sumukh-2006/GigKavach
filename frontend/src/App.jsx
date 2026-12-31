@@ -1,29 +1,21 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Guard } from './components/common/Guard';
-import { Loaded, ToastProvider } from './components/common/ui';
+import { Guard, Opening } from './components/common/Guard';
+import { ToastProvider } from './components/common/ui';
 import { Cursor } from './components/cursor/Cursor';
 import { Layout } from './components/layout/Layout';
 import Login from './pages/Login';
+import { pages } from './pages/staff';
 
-const page = (load) => lazy(load);
-const Story = page(() => import('./story/Story'));
-const Dashboard = page(() => import('./pages/Dashboard'));
-const Heatmap = page(() => import('./pages/Heatmap'));
-const Workers = page(() => import('./pages/Workers'));
-const Payouts = page(() => import('./pages/Payouts'));
-const Analytics = page(() => import('./pages/Analytics'));
-const Fraud = page(() => import('./pages/Fraud'));
-const Demo = page(() => import('./pages/Demo'));
-const Simulator = page(() => import('./pages/Simulator'));
-const Settings = page(() => import('./pages/Settings'));
-const WorkerApp = page(() => import('./pages/worker/WorkerApp'));
-const SharedLink = page(() => import('./pages/worker/SharedLink'));
+const Story = lazy(() => import('./story/Story'));
+const WorkerApp = lazy(() => import('./pages/worker/WorkerApp'));
+const SharedLink = lazy(() => import('./pages/worker/SharedLink'));
+const { Dashboard, Heatmap, Workers, Payouts, Analytics, Fraud, Demo, Simulator, Settings } = pages;
 
 export default function App() {
   return (
     <ToastProvider><Cursor /><Guard>
-      <Suspense fallback={<div className="p-6"><Loaded from={{ loading: true }} /></div>}>
+      <Suspense fallback={<div className="p-6"><Opening /></div>}>
         <Routes>
           <Route path="/" element={<Story />} />
           <Route path="/login" element={<Login />} />

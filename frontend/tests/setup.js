@@ -13,8 +13,9 @@ for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(glo
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); // less motion, so no waiting for animations
 globalThis.EventSource = class { static all = []; constructor(url) { this.url = url; globalThis.EventSource.all.push(this); } addEventListener() {} close() { this.closed = true; } };
-// Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here.
+// Node's fetch rejects the test browser's own kind of signal, so requests run without a time limit here. e2e/site.spec.js covers the limits.
 AbortSignal.timeout = () => undefined;
+globalThis.AbortController = class { signal = undefined; abort() {} };
 Element.prototype.scrollTo = () => {};
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

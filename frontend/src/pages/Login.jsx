@@ -17,6 +17,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [mood, setMood] = useState('storm');
   const [shown, setShown] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [caps, setCaps] = useState(false);
   const [serverUp, setServerUp] = useState(null);
   const timer = useRef(0);
@@ -34,7 +35,7 @@ export default function Login() {
     } catch (err) { setError(err.message); setMood('wrong'); setBusy(false); timer.current = setTimeout(() => setMood('storm'), 700); }
   };
   const submit = (e) => { e.preventDefault(); const form = new FormData(e.target); enter(form.get('email').trim(), form.get('password')); };
-  const watch = async () => { try { await recording.start(); go('/dashboard'); } catch (err) { setError(err.message); } };
+  const watch = async () => { setOpening(true); setError(''); try { await recording.start(); go('/dashboard'); } catch (err) { setError(err.message); setOpening(false); } };
 
   return (
     <div className="lg" data-mood={mood}>
@@ -56,7 +57,7 @@ export default function Login() {
         </form>
         <div className="lg-more">
           {VISITOR && serverUp && <button type="button" onClick={() => enter('demo@gigkavach.local', VISITOR)} disabled={busy}>Look around as a visitor</button>}
-          <button type="button" onClick={watch}>Watch the recorded run</button>
+          <button type="button" onClick={watch} disabled={opening}>{opening ? 'Opening the recording…' : 'Watch the recorded run'}</button>
         </div>
       </main>
     </div>

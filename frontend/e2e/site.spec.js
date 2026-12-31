@@ -553,14 +553,59 @@ test('with less motion or on a touch screen the normal cursor stays', async ({ b
 
 test('a page whose file cannot be loaded says so, and the rest of the site still works', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort());
+  await page.route(/\/assets\/Payouts-.*\.js/, (route) => route.abort());
   await page.goto('/login');
   await page.getByRole('button', { name: 'Watch the recorded run' }).click();
   await expect(page.getByText('Workers covered now')).toBeVisible();
-  await page.route(/\/assets\/Payouts-.*\.js/, (route) => route.abort());
   await page.getByRole('link', { name: 'Payouts', exact: true }).click();
   await expect(page.getByText("This page couldn't be loaded")).toBeVisible();
   await page.getByRole('link', { name: 'Workers', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Workers' })).toBeVisible();
+});
+
+test('pages still open when the connection hangs after the first one', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await expect(page.getByText('Workers covered now')).toBeVisible();
+  await page.waitForTimeout(6000); // the other pages are fetched quietly in this time
+  await page.route('**/assets/**', () => {}); // from here on, no file ever arrives
+  for (const name of ['Payouts', 'Workers', 'Heatmap', 'Analytics', 'Claims & fraud', 'Settings', 'Chat simulator', 'Demo console']) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 5000 });
+  }
+});
+
+test('the recorded run opens even when its first download hangs, and says it is opening', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  let tries = 0;
+  await page.route('**/recorded.json', (route) => { tries += 1; if (tries > 1) route.continue(); });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await expect(page.getByRole('button', { name: 'Opening the recording' })).toBeDisabled();
+  await expect(page.getByText('Recorded run from')).toBeVisible({ timeout: 25000 });
+  expect(tries).toBe(2);
+});
+
+test('when the recording never arrives, the sign-in page says so and it can be tried again', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  await page.route('**/recorded.json', () => {});
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await expect(page.getByRole('alert')).toContainText('The recording could not be loaded', { timeout: 40000 });
+  await expect(page.getByRole('button', { name: 'Watch the recorded run' })).toBeEnabled();
+});
+
+test('a page whose file takes very long says so and offers to load it again', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  await page.route(/\/assets\/Payouts-.*\.js/, () => {});
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await page.getByRole('link', { name: 'Payouts', exact: true }).click();
+  await expect(page.getByText('This is taking longer than usual')).toBeVisible();
+  await page.unroute(/\/assets\/Payouts-.*\.js/);
+  await page.getByRole('button', { name: 'Load it again' }).click();
+  await expect(page.getByText('This is taking longer than usual')).toHaveCount(0);
 });
 
 for (const [name, viewport] of [['a computer', { width: 1360, height: 850 }], ['a phone', { width: 390, height: 844 }]]) {
