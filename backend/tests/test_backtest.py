@@ -10,21 +10,21 @@ def hours(n, **values):
     return [dict(at=START + timedelta(hours=i), rain=0, rain_24h=0, temp=30, aqi=50) | {k: v[i] for k, v in values.items()} for i in range(n)]
 
 
-def test_todays_rule_scores_extreme_rain_alone_below_the_trigger():
-    assert b.current(hours(1, rain=[60])[0], "Mumbai") == (47, "weather")
+def test_the_score_alone_leaves_extreme_rain_below_the_trigger():
+    assert b.score_only(hours(1, rain=[60])[0], "Mumbai") == (47, "weather")
 
 
-def test_one_extreme_signal_is_enough_under_the_first_alternative():
+def test_one_extreme_signal_is_enough_under_the_alternative():
     assert b.one_extreme(hours(1, rain=[60])[0], "Mumbai") == (65, "weather")
     assert b.one_extreme(hours(1, temp=[43])[0], "Delhi") == (65, "heat")
     assert b.one_extreme(hours(1, rain=[30])[0], "Mumbai")[0] < 65
 
 
-def test_very_heavy_rain_over_a_day_counts_only_under_the_second_alternative():
+def test_the_live_rule_counts_very_heavy_rain_over_a_day():
     hour = hours(1, rain_24h=[116])[0]
     assert b.one_extreme(hour, "Chennai")[0] < 65
-    assert b.day_of_rain(hour, "Chennai") == (65, "weather")
-    assert b.day_of_rain(hours(1, temp=[43])[0], "Delhi")[0] < 65
+    assert b.live(hour, "Chennai") == (65, "weather")
+    assert b.live(hours(1, temp=[43])[0], "Delhi")[0] < 65
 
 
 def test_neighbouring_hours_join_into_one_event_that_ends_at_the_first_low_hour():

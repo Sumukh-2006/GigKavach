@@ -155,7 +155,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 
 **What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
 
-**What real weather showed:** [three years of past weather](docs/test-results/weather-replay.md), replayed through the payout rules, would have paid on none of 12 known bad days. The score is too strict for one extreme signal, and free weather data misses most city cloudbursts. An official alert rated Extreme still pays by itself, but the replay has no past alerts to test.
+**What real weather showed:** [three years of past weather](docs/test-results/weather-replay.md), replayed through the payout rules, first paid on none of 12 known bad days. One extreme signal couldn't trigger cover, so very heavy rain now does by itself, which catches 3. The other 9 don't show up in free weather data as rain or smog that strong; catching them needs rain gauges and local air sensors.
 
 ## Read more
 
@@ -166,7 +166,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 384 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 397 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
 npm run e2e                              # 49 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy

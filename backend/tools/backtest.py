@@ -18,13 +18,12 @@ from services import claims, rules
 from services.app_settings import DEFAULTS
 from services.dci_engine import calculate_dci
 from services.events import main_cause
-from services.signals import aqi_score, heat_score, rain_score
+from services.signals import VERY_HEAVY_RAIN, aqi_score, heat_score, rain_score, very_heavy
 from utils import clock
 
 FIRST, LAST = date(2023, 1, 1), date(2025, 12, 31)
 DAYS = (LAST - FIRST).days + 1
 TRIGGER = DEFAULTS["trigger_score"]
-VERY_HEAVY_RAIN = 115.6  # mm in 24 hours, the India Meteorological Department's own line
 PLANS = {"Basic": (69, 40), "Plus": (89, 50), "Pro": (99, 70)}  # weekly price, % of a day covered
 HOUR = timedelta(hours=1)
 SOURCES = {"weather": ("https://archive-api.open-meteo.com/v1/archive", "precipitation,temperature_2m"),
@@ -55,24 +54,23 @@ def _signals(hour: dict) -> dict:
     return dict(weather=rain_score(hour["rain"]), aqi=aqi_score(hour["aqi"]), heat=heat_score(hour["temp"]), social=0, platform=None)
 
 
-def current(hour: dict, city: str) -> tuple[int, str]:
+def score_only(hour: dict, city: str) -> tuple[int, str]:
     scores = _signals(hour)
     return calculate_dci(scores, city), main_cause(dict(scores=scores, official_alert=False), city)
 
 
 def one_extreme(hour: dict, city: str) -> tuple[int, str]:
-    score, cause = current(hour, city)
+    score, cause = score_only(hour, city)
     extreme = [s for s, v in _signals(hour).items() if v == 100]
     return (TRIGGER, extreme[0]) if extreme and score < TRIGGER else (score, cause)
 
 
-def day_of_rain(hour: dict, city: str) -> tuple[int, str]:
-    score, cause = current(hour, city)
-    wet = rain_score(hour["rain"]) == 100 or hour["rain_24h"] >= VERY_HEAVY_RAIN
-    return (TRIGGER, "weather") if wet and score < TRIGGER else (score, cause)
+def live(hour: dict, city: str) -> tuple[int, str]:
+    reading = dict(scores=_signals(hour), official_alert=False, very_heavy_rain=very_heavy(hour["rain"], hour["rain_24h"]))
+    return calculate_dci(reading["scores"], city, at_least=TRIGGER if reading["very_heavy_rain"] else 0), main_cause(reading, city)
 
 
-RULES = {"Today's rule": current, "Any one extreme signal": one_extreme, "Very heavy rain": day_of_rain}
+RULES = {"Score alone": score_only, "Any one extreme signal": one_extreme, "Score or very heavy rain (live)": live}
 
 
 # ---- The replay ----
@@ -190,9 +188,9 @@ def report(folder: Path) -> str:
         "# Three years of real weather, replayed",
         f"Made by `scripts/backtest.sh`. It puts the hourly rain, temperature and air quality of 20 areas from {FIRST:%d %b %Y} to {LAST:%d %b %Y} "
         "through the same scoring and payout code that runs live.",
-        "- **Today's rule:** the weighted score must reach 65.\n"
+        "- **Score alone:** the weighted score must reach 65. This was the rule until this replay was made.\n"
         "- **Any one extreme signal:** also pays when rain passes 50 mm an hour, heat passes 42 °C or the US air quality index passes 300.\n"
-        f"- **Very heavy rain:** also pays when rain passes 50 mm an hour, or {VERY_HEAVY_RAIN} mm in 24 hours, the weather department's own line for \"very heavy\".",
+        f"- **Score or very heavy rain:** the rule the app uses now. It also pays when rain passes 50 mm an hour, or {VERY_HEAVY_RAIN} mm in 24 hours, the weather department's own line for \"very heavy\".",
         "## Would it have paid on known bad days?\n\nThe days were chosen from news reports before the first run. "
         f"Caught in at least one area: {', '.join(f'{n} {h} of {len(caught)}' for n, h in zip(names, hits))}.\n\n"
         + table(["City", "Day", "What happened", "Most rain in an hour*", "Most rain in 24 hours*", "Worst air*", *names], caught)

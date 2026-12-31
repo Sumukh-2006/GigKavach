@@ -2,15 +2,15 @@
 
 Made by `scripts/backtest.sh`. It puts the hourly rain, temperature and air quality of 20 areas from 01 Jan 2023 to 31 Dec 2025 through the same scoring and payout code that runs live.
 
-- **Today's rule:** the weighted score must reach 65.
+- **Score alone:** the weighted score must reach 65. This was the rule until this replay was made.
 - **Any one extreme signal:** also pays when rain passes 50 mm an hour, heat passes 42 °C or the US air quality index passes 300.
-- **Very heavy rain:** also pays when rain passes 50 mm an hour, or 115.6 mm in 24 hours, the weather department's own line for "very heavy".
+- **Score or very heavy rain:** the rule the app uses now. It also pays when rain passes 50 mm an hour, or 115.6 mm in 24 hours, the weather department's own line for "very heavy".
 
 ## Would it have paid on known bad days?
 
-The days were chosen from news reports before the first run. Caught in at least one area: Today's rule 0 of 12, Any one extreme signal 0 of 12, Very heavy rain 3 of 12.
+The days were chosen from news reports before the first run. Caught in at least one area: Score alone 0 of 12, Any one extreme signal 0 of 12, Score or very heavy rain (live) 3 of 12.
 
-| City | Day | What happened | Most rain in an hour* | Most rain in 24 hours* | Worst air* | Today's rule | Any one extreme signal | Very heavy rain |
+| City | Day | What happened | Most rain in an hour* | Most rain in 24 hours* | Worst air* | Score alone | Any one extreme signal | Score or very heavy rain (live) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bengaluru | 22 Oct 2024 | [Yelahanka flooded, 190 mm](https://www.deccanherald.com/amp/story/india%2Fkarnataka%2Fbengaluru%2Fintense-rainfall-cripples-bengaluru-hundreds-evacuated-3244157) | 8 mm | 31 mm | 101 | missed | missed | missed |
 | Bengaluru | 19 May 2025 | [Up to 132 mm overnight](https://www.business-standard.com/india-news/bengaluru-under-water-again-as-heavy-rainfall-batters-city-125051901363_1.html) | 8 mm | 23 mm | 72 | missed | missed | missed |
@@ -29,7 +29,7 @@ The days were chosen from news reports before the first run. Caught in at least 
 
 ## Days a year with a payout, in an average area
 
-| City | Today's rule | Any one extreme signal | Very heavy rain |
+| City | Score alone | Any one extreme signal | Score or very heavy rain (live) |
 | --- | --- | --- | --- |
 | Bengaluru | 0.0 | 0.0 | 0.0 |
 | Chennai | 0.0 | 0.2 | 1.9 |
@@ -40,7 +40,7 @@ The days were chosen from news reports before the first run. Caught in at least 
 
 Over 100% means the price doesn't cover the payouts.
 
-| City | Plan | Today's rule | Any one extreme signal | Very heavy rain |
+| City | Plan | Score alone | Any one extreme signal | Score or very heavy rain (live) |
 | --- | --- | --- | --- | --- |
 | Bengaluru | Basic, ₹69 | ₹0 (0%) | ₹0 (0%) | ₹0 (0%) |
 | Bengaluru | Plus, ₹89 | ₹0 (0%) | ₹0 (0%) | ₹0 (0%) |
