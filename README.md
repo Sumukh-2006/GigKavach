@@ -142,7 +142,7 @@ The bot's menu has your cover, your area's risk, your week, past payouts, shift 
   <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then chat and UPI">
 </picture>
 
-It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it, and a test of the whole system passes all 27 checks, including a full power cut.
+It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. The **System** page shows payout speed, queues and errors, and warns when a part stops. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it, and a test of the whole system passes all 27 checks, including a full power cut.
 
 | Measured on a MacBook, 30 Dec 2026 | Result | Target |
 |---|---|---|
@@ -166,7 +166,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 397 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 425 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
 npm run e2e                              # 49 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
