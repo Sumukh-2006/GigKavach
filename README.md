@@ -15,23 +15,36 @@
 <img src="https://img.shields.io/badge/Docker-1d63ed?style=flat-square&logo=docker&logoColor=white" alt="Docker">
 <img src="https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white" alt="Leaflet">
 
+<br>
+
+**[Open the live site](https://gigkavach-live.vercel.app)**
+
 </div>
 
-## Watch the first version in under a minute
+## Watch it in 76 seconds
 
-https://github.com/user-attachments/assets/10e169a8-54ff-413e-a64b-da05dfd79e44
+<a href="docs/assets/gigkavach.mp4"><img src="docs/assets/video.jpg" width="100%" alt="Play the video: the idea, then recordings of the real app"></a>
+
+The recordings are of the real app. The storm that pays 13 riders plays at normal speed.
 
 ## What it does
 
-When heavy rain, extreme heat or gridlock hits, delivery workers lose income and have no simple way to claim it back. GigKavach watches conditions area by area and starts a payout **automatically**. The worker never fills in a claim form.
+When heavy rain, extreme heat, bad air or a curfew hits, delivery workers lose income and have no simple way to claim it back. GigKavach watches conditions area by area and starts a payout **automatically**. The worker never fills in a claim form.
 
 <table>
   <tr>
     <td width="33%" valign="top"><h3>1. Detect</h3>A Disruption Composite Index (DCI) rates how bad conditions are in each pin code.</td>
-    <td width="33%" valign="top"><h3>2. Check</h3>Models look for fake locations, device farms and groups claiming together.</td>
+    <td width="33%" valign="top"><h3>2. Check</h3>Rules and a model look for false locations, many accounts on one phone or UPI ID, and groups claiming together. If in doubt, a person decides.</td>
     <td width="33%" valign="top"><h3>3. Pay</h3>A model works out a fair amount from recent earnings, then sends it over UPI.</td>
   </tr>
 </table>
+
+## Try it now
+
+Open [gigkavach-live.vercel.app](https://gigkavach-live.vercel.app). The website is always on. The server behind it runs only during demos, to save student credit:
+
+- **Server on:** choose **Look around as a visitor**. No password needed.
+- **Server off:** choose **Watch the recorded run**. You can still start a storm and see it pay.
 
 ## The story page
 
@@ -47,7 +60,7 @@ On Analytics and the dashboard, money in and out is one chart to read by day or 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screen-1.png" alt="Map of covered areas with scores"><br><b>Live map</b> scored every five minutes from real weather, air quality and news</td>
+    <td width="50%"><img src="docs/assets/screen-1.png" alt="Map of covered areas with scores"><br><b>Live map</b> scored every five minutes from real weather, air quality, news and government alerts</td>
     <td width="50%"><img src="docs/assets/screen-2.png" alt="Claims waiting for review"><br><b>Fraud checks</b> with plain reasons</td>
   </tr>
   <tr>
@@ -79,7 +92,7 @@ Open [localhost:8080](http://localhost:8080) and log in as `admin@gigkavach.loca
   <img src="docs/assets/flow-light.svg" width="100%" alt="Weather and news feed a score engine, then ML models, then chat and UPI">
 </picture>
 
-It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it.
+It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL off, pages come from a standby copy. If a worker process dies, another finishes its payouts, and nobody is paid twice. [The failure tests](docs/test-results/failure-test.txt) break each part on purpose to prove it, and a test of the whole system passes all 27 checks, including a full power cut.
 
 | Measured on a MacBook, 30 Dec 2026 | Result | Target |
 |---|---|---|
@@ -103,7 +116,7 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ```bash
 scripts/test-backend.sh                  # 374 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
-npm run e2e                              # full journeys in Chrome; the project must be running
+npm run e2e                              # 43 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
 ../scripts/test-system.sh                # everything together, then every part switched off while it works, on a separate copy (20 minutes)
 python3 ../scripts/check-live.py         # is live data arriving, and is every score right? Only reads
@@ -112,6 +125,8 @@ scripts/load-test.sh                     # measures speed, then resets the demo 
 scripts/stress-bot.sh                    # 60 people at once, on a stand-in for Telegram
 cd frontend && npm run stress            # smoothness, memory and a crowd of 300
 ```
+
+The browser journeys also pass on the public site. [Hosting it](docs/HOSTING.md) has the steps and the cost.
 
 ## Who built it
 
