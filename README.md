@@ -7,6 +7,7 @@
 
 <br><br>
 
+<a href="https://github.com/Sumukh-2006/GigKavach/actions/workflows/tests.yml"><img src="https://github.com/Sumukh-2006/GigKavach/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
 <img src="https://img.shields.io/badge/React_19-0b7ea4?style=flat-square&logo=react&logoColor=white" alt="React 19">
 <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
 <img src="https://img.shields.io/badge/XGBoost-ff6b35?style=flat-square" alt="XGBoost">
@@ -154,6 +155,8 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 
 **What is pretend:** payments use a mock bank, the chat is a simulator (Telegram is optional), and the models are trained on made-up data, so their scores don't show real-world accuracy. Delivery platforms share no public data, so live scores use four of the five signals.
 
+**What real weather showed:** [three years of past weather](docs/test-results/weather-replay.md), replayed through the payout rules, would have paid on none of 12 known bad days. The score is too strict for one extreme signal, and free weather data misses most city cloudbursts. An official alert rated Extreme still pays by itself, but the replay has no past alerts to test.
+
 ## Read more
 
 - [Architecture](docs/ARCHITECTURE.md): the parts, the payout rules and what happens when each part fails
@@ -163,14 +166,15 @@ It keeps working when parts of it fail. With Redis off it uses MySQL. With MySQL
 ### Tests
 
 ```bash
-scripts/test-backend.sh                  # 374 tests on real MySQL and Redis
+scripts/test-backend.sh                  # 384 tests on real MySQL and Redis
 cd frontend && npm ci && npm test        # website tests
-npm run e2e                              # 45 full journeys in Chrome; the project must be running. They start a demo storm
+npm run e2e                              # 49 full journeys in Chrome; the project must be running. They start a demo storm
 ../scripts/test-buttons.sh               # presses every button that changes data and checks the database, on a separate copy
 ../scripts/test-system.sh                # everything together, then every part switched off while it works, on a separate copy (20 minutes)
 python3 ../scripts/check-live.py         # is live data arriving, and is every score right? Only reads
 python3 scripts/failure-test.py          # breaks things on purpose
 scripts/load-test.sh                     # measures speed, then resets the demo data
+scripts/backtest.sh                      # replays three years of real weather through the payout rules
 scripts/stress-bot.sh                    # 60 people at once, on a stand-in for Telegram
 cd frontend && npm run stress            # smoothness, memory and a crowd of 300
 ```
