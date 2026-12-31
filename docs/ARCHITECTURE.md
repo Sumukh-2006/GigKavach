@@ -72,6 +72,10 @@ Only a live location counts in Telegram: a pin can be dropped anywhere, and a fo
 | A chat message | A text message is sent instead (simulated) |
 | The whole server | The website shows a recorded run |
 
+**How we find out.** `services/monitor.py` turns the queues, heartbeats, payouts and errors into a short list of problems. The System page shows it, and serious ones also ring the bell. Unexpected errors are counted in `error_log`, one row for each kind, place and hour, without their messages, because those could hold personal details.
+
+**A known limit:** somebody has to be looking at the website. Nothing sends a message to an admin's phone yet, and if the whole server is off, only a check from outside could notice.
+
 ## Security
 
 - Admin passwords use bcrypt. Access tokens last 15 minutes, and logging out ends the session at once.
