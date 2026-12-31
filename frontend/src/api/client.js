@@ -21,8 +21,8 @@ const changed = () => listeners.forEach((fn) => fn());
 export const isReadOnly = () => readOnly;
 const setReadOnly = (value) => { if (value !== readOnly) { readOnly = value; changed(); } };
 
-async function send(path, method, body, headers) {
-  const options = { method, headers: { ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) };
+async function send(path, method, body, headers, limit = TIMEOUT_MS) {
+  const options = { method, headers: { ...headers }, signal: AbortSignal.timeout(limit) };
   if (body !== undefined) { options.body = JSON.stringify(body); options.headers['Content-Type'] = 'application/json'; }
   try {
     return await fetch(new URL(BASE + path, window.location.origin), options);
@@ -115,5 +115,5 @@ export const forLink = (token) => {
 
 export const liveUrl = (ticket) => `${BASE}/live?ticket=${encodeURIComponent(ticket)}`;
 export const isServerUp = async () => {
-  try { return (await send('/health', 'GET')).headers.get('content-type')?.includes('json') ?? false; } catch { return false; }
+  try { return (await send('/health', 'GET', undefined, undefined, 5000)).headers.get('content-type')?.includes('json') ?? false; } catch { return false; }
 };

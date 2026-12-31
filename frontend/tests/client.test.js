@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { ApiError, staff } from '../src/api/client';
+import { ApiError, isServerUp, staff } from '../src/api/client';
 import { API, server } from './server';
 
 const signIn = () => staff.saveSession({ access_token: 'old', refresh_token: 'r1', role: 'admin', name: 'Asha' });
@@ -43,4 +43,12 @@ test("the server's own explanation is shown", async () => {
   signIn();
   server.use(http.post(API + '/thing', () => HttpResponse.json({ detail: 'Only a held payout can be sent again' }, { status: 409 })));
   await expect(staff.post('/thing')).rejects.toThrow('Only a held payout can be sent again');
+});
+
+test('a server that is switched off is noticed within 5 seconds, not after the full 20', async () => {
+  const limits = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(undefined);
+  server.use(http.get(API + '/health', () => HttpResponse.error()));
+  expect(await isServerUp()).toBe(false);
+  expect(limits).toHaveBeenCalledWith(5000);
+  limits.mockRestore();
 });

@@ -2,22 +2,31 @@
 
 The website lives on Vercel and is always on. The rest runs on one Azure server that is switched on only for demos. While the server is off, the website offers a recorded run.
 
-**Not done yet:** nothing here has been deployed. The scripts are ready, but have not been run against Azure.
+**Website:** https://gigkavach-live.vercel.app, published on 31 Dec 2026. The server has not been created yet, so the site shows the recorded run.
 
 ## Cost
 
-`scripts/azure.sh price` prints today's price. On 30 Dec 2026 a `Standard_B2als_v2` server in Central India was $0.0246 an hour. Azure also charges a small monthly amount for the disk and address, even while the server is off. `azure.sh delete` ends all charges.
+`scripts/azure.sh price` prints today's price. On 31 Dec 2026 a `Standard_E2as_v4` server in Hyderabad was $0.13 an hour, charged only while it is on. The disk (about $2.60 a month) and the web address (about $3.65 a month) are charged even while it is off. `azure.sh delete` ends all charges.
+
+The student account allows no other region in India. Of the sizes it can run there, this is the only one with a public price.
 
 ## First time
 
 1. `az login`
-2. `scripts/azure.sh create`. It asks before creating anything, opens only the web ports, and lets SSH in only from your address.
-3. In `frontend/`, make the Vercel project with these build settings:
-   - `VITE_API_URL` = `https://gigkavach-demo.centralindia.cloudapp.azure.com`
-   - `VITE_VISITOR_PASSWORD` = the server's `DEMO_PASSWORD`. Visitors are meant to know this one; it can't change anything.
-4. `WEBSITE=https://<your site>.vercel.app scripts/azure.sh deploy`
+2. `scripts/azure.sh create`. It asks before creating anything, opens only the web ports, and lets SSH in only from the network you are on.
+3. `scripts/azure.sh deploy`
+4. Connect the website, from `frontend/`:
 
-If the student account doesn't allow that region or size, set `AZ_REGION` or `AZ_SIZE` before step 2.
+```bash
+vercel link --project gigkavach-live
+echo https://gigkavach-demo.indiasouthcentral.cloudapp.azure.com | vercel env add VITE_API_URL production
+../scripts/azure.sh ssh "sed -n 's/^DEMO_PASSWORD=//p' gigkavach/.env" | vercel env add VITE_VISITOR_PASSWORD production
+vercel deploy --prod
+```
+
+Visitors are meant to know the visitor password: it lets them look around, but not change settings. Delete the `.env.local` that `vercel link` makes.
+
+The server uses the built-in chat, not the Telegram bot. Two servers can't answer for one bot, and yours runs on your own computer.
 
 ## Demo day
 
@@ -26,8 +35,8 @@ scripts/azure.sh start     # a few minutes before
 scripts/azure.sh stop      # straight after
 ```
 
-If someone forgets, the server switches itself off at 11:30 PM Indian time. On the public server the demo data is reset every day.
+If someone forgets, the server switches itself off at 11:30 PM Indian time. Each start replaces the demo data with fresh data.
 
 ## If Azure doesn't work
 
-Run it on any laptop with `sh scripts/setup.sh`. The website's recorded run also works with no server at all. To make a new recording: `cd frontend && npm run record`.
+Run it on any laptop with `sh scripts/setup.sh`. The website's recorded run also works with no server at all. To make a new recording: `cd frontend && npm run record`. This starts a demo storm in Koramangala on the running system, and riders there who joined on Telegram get a message.
