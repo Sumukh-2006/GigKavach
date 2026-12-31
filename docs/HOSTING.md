@@ -2,7 +2,9 @@
 
 The website lives on Vercel and is always on. The rest runs on one Azure server that is switched on only for demos. While the server is off, the website offers a recorded run.
 
-**Website:** https://gigkavach-live.vercel.app, published on 31 Dec 2026. The server has not been created yet, so the site shows the recorded run.
+**Website:** https://gigkavach-live.vercel.app, published on 31 Dec 2026.
+
+**Server:** https://gigkavach-demo.indiasouthcentral.cloudapp.azure.com, created on 31 Dec 2026 and kept off between demos.
 
 ## Cost
 
@@ -19,8 +21,8 @@ The student account allows no other region in India. Of the sizes it can run the
 
 ```bash
 vercel link --project gigkavach-live
-echo https://gigkavach-demo.indiasouthcentral.cloudapp.azure.com | vercel env add VITE_API_URL production
-../scripts/azure.sh ssh "sed -n 's/^DEMO_PASSWORD=//p' gigkavach/.env" | vercel env add VITE_VISITOR_PASSWORD production
+echo https://gigkavach-demo.indiasouthcentral.cloudapp.azure.com | vercel env add VITE_API_URL --environment production
+../scripts/azure.sh ssh "sed -n 's/^DEMO_PASSWORD=//p' gigkavach/.env" | tr -d '\n' | vercel env add VITE_VISITOR_PASSWORD --environment production --type config --yes
 vercel deploy --prod
 ```
 
@@ -31,11 +33,15 @@ The server uses the built-in chat, not the Telegram bot. Two servers can't answe
 ## Demo day
 
 ```bash
-scripts/azure.sh start     # a few minutes before
+scripts/azure.sh start     # a few minutes before; ready in about a minute
 scripts/azure.sh stop      # straight after
 ```
 
 If someone forgets, the server switches itself off at 11:30 PM Indian time. Each start replaces the demo data with fresh data.
+
+The admin password for the public site is not the one on your computer. To see it: `scripts/azure.sh ssh "grep ADMIN_PASSWORD gigkavach/.env"`
+
+After changing the code: `scripts/azure.sh deploy`, then `vercel deploy --prod` in `frontend/`. To run the browser tests against the public site, set `SITE` and `API` to the two addresses above, and `ADMIN_PASSWORD` and `DEMO_PASSWORD` to the server's.
 
 ## If Azure doesn't work
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const SHOTS = process.env.SHOTS;
+const API = process.env.API || ''; // the server's address, when it differs from the website's
 const shot = (page, name, fullPage = true) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }) : null);
 
 /** Signs in through the page once per test process, then reuses that session: the server allows few logins a minute. */
@@ -89,7 +90,7 @@ test('a worker signs in with a code from chat and sees only their own page', asy
   await admin.goto('/simulator');
   await admin.getByRole('button', { name: /Bengaluru|Koramangala|Indiranagar/ }).filter({ hasNotText: 'Telegram' }).first().click();
   const heading = await admin.getByText('Chat simulator, as').textContent();
-  const contacts = await admin.evaluate(async () => (await (await fetch('/api/v1/chat/contacts', { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()));
+  const contacts = await admin.evaluate(async (api) => (await (await fetch(`${api}/api/v1/chat/contacts`, { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()), API);
   const me = contacts.find((c) => heading.includes(c.name));
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 12.936, longitude: 77.625 }, permissions: ['geolocation'] })).newPage();
   await phone.goto('/worker');
@@ -414,7 +415,7 @@ test('the city can be explored by keyboard, and an area opens its details', asyn
 test('without WebGL the city is a list of areas, and the page still works', async ({ browser }) => {
   const page = await (await browser.newContext()).newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await signIn(page); await expect(page.locator('.city-now').getByRole('link')).toHaveCount(await page.evaluate(async () => (await (await fetch('/api/v1/zones', { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()).length)); await expect(page.locator('.city-now').getByRole('link', { name: /Koramangala/ })).toBeVisible();
+  await signIn(page); await expect(page.locator('.city-now').getByRole('link')).toHaveCount(await page.evaluate(async (api) => (await (await fetch(`${api}/api/v1/zones`, { headers: { Authorization: `Bearer ${JSON.parse(localStorage['gk.staff']).access_token}` } })).json()).length, API)); await expect(page.locator('.city-now').getByRole('link', { name: /Koramangala/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -548,4 +549,16 @@ test('with less motion or on a touch screen the normal cursor stays', async ({ b
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 }, ...kind })).newPage(); await signIn(page); await page.mouse.move(300, 300); await page.mouse.move(320, 320); await page.waitForTimeout(200);
     await expect(page.locator('.cur')).toHaveCount(0); expect(await page.locator('html').getAttribute('class')).not.toContain('gk-cursor'); await page.context().close();
   }
+});
+
+test('a page whose file cannot be loaded says so, and the rest of the site still works', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Watch the recorded run' }).click();
+  await expect(page.getByText('Workers covered now')).toBeVisible();
+  await page.route(/\/assets\/Payouts-.*\.js/, (route) => route.abort());
+  await page.getByRole('link', { name: 'Payouts', exact: true }).click();
+  await expect(page.getByText("This page couldn't be loaded")).toBeVisible();
+  await page.getByRole('link', { name: 'Workers', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workers' })).toBeVisible();
 });

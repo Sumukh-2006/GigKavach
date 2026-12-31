@@ -7,6 +7,7 @@ import { LiveProvider } from '../../context/LiveProvider';
 import { OverviewProvider } from '../../context/OverviewProvider';
 import { useReadOnly, useSession } from '../../hooks/useSession';
 import { at } from '../../utils/format';
+import { Guard } from '../common/Guard';
 import { Loaded } from '../common/ui';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -38,7 +39,7 @@ export function Layout() {
           <Header menu={menu} onMenu={() => setMenu(true)} onFold={fold} />
           {recorded && <Banner>Recorded run from {at(recording.recordedAt())}. The live server is off, so nothing here can be changed.</Banner>}
           {readOnly && <Banner kind="warn">The main database is unavailable. You are seeing the standby copy, and changes are paused.</Banner>}
-          <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></div></main>
+          <main onPointerMove={spotlight} className="relative max-w-[88rem] mx-auto p-4 sm:px-6 pt-2 sm:pt-2 pb-16"><div key={pathname} className="wash space-y-6"><Guard><Suspense fallback={<div className="pt-52"><Loaded from={{ loading: true }} /></div>}><Outlet context={user} /></Suspense></Guard></div></main>
         </Sky>
         </div>
       </div>

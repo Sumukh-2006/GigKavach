@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Guard } from './components/common/Guard';
 import { Loaded, ToastProvider } from './components/common/ui';
 import { Cursor } from './components/cursor/Cursor';
 import { Layout } from './components/layout/Layout';
@@ -21,7 +22,7 @@ const SharedLink = page(() => import('./pages/worker/SharedLink'));
 
 export default function App() {
   return (
-    <ToastProvider><Cursor />
+    <ToastProvider><Cursor /><Guard>
       <Suspense fallback={<div className="p-6"><Loaded from={{ loading: true }} /></div>}>
         <Routes>
           <Route path="/" element={<Story />} />
@@ -42,6 +43,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>
-    </ToastProvider>
+    </Guard></ToastProvider>
   );
 }

@@ -1,5 +1,6 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Guard } from '../../components/common/Guard';
 import { Loaded, ViewSwitch } from '../../components/common/ui';
 import { useLive } from '../../context/live';
 import { severity, time } from '../../utils/format';
@@ -8,13 +9,6 @@ import { cityPlan } from './cityPlan';
 const City3D = lazy(() => import('./City3D'));
 let able; // asked once: can this browser draw it at all?
 const canDraw = () => { if (able === undefined) { try { const gl = document.createElement('canvas').getContext('webgl2'); able = Boolean(gl); gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { able = false; } } return able; };
-
-/** If the drawing fails to load or breaks, the list of areas takes its place. */
-class Safe extends Component {
-  state = { broken: false };
-  static getDerivedStateFromError() { return { broken: true }; }
-  render() { return this.state.broken ? this.props.instead : this.props.children; }
-}
 
 const Area = ({ z, className = '', ...rest }) => <Link to={`/heatmap?area=${z.pincode}`} className={`city-area ${className}`} style={{ '--c': severity(z.score)[1] }} {...rest}><i />{z.area} <b>{z.score ?? '–'}</b></Link>;
 const Flat = ({ zones }) => <div className="city-flat">{zones.map((z) => <Area key={z.pincode} z={z} />)}</div>;
@@ -45,7 +39,7 @@ export function CityNow({ zones, open }) {
     <section className="tile city-now" data-kpi="city" data-live={(drawn && zones.data) ? '' : undefined}>
       <div className="city-words"><h2>{open ? `${open} ${open === 1 ? 'disruption' : 'disruptions'} open` : 'No disruption open'}</h2>
         <p>One building for each registered worker. The colour is the area&apos;s score.</p></div>
-      <Loaded from={zones} empty="No areas set up">{(list) => (drawn ? <Safe instead={<Flat zones={list} />}><Scene zones={list} /></Safe> : <Flat zones={list} />)}</Loaded>
+      <Loaded from={zones} empty="No areas set up">{(list) => (drawn ? <Guard instead={<Flat zones={list} />}><Scene zones={list} /></Guard> : <Flat zones={list} />)}</Loaded>
       {zones.data?.length > 0 && <div className="city-key">{[20, 50, 70, 90].map((s) => <span key={s}><i style={{ background: severity(s)[1] }} />{severity(s)[0]}</span>)}<span>Checked {time(zones.data.reduce((a, z) => (z.checked_at > a ? z.checked_at : a), ''))}</span></div>}
     </section>
   );

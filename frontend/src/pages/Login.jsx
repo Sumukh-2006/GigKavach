@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Guard } from '../components/common/Guard';
 import { Mark } from '../components/common/Mark';
 import { isServerUp, staff } from '../api/client';
 import { recording } from '../api/recorded';
@@ -37,7 +38,7 @@ export default function Login() {
 
   return (
     <div className="lg" data-mood={mood}>
-      <Suspense fallback={null}><Window mood={mood} /></Suspense>
+      <Guard instead={null}><Suspense fallback={null}><Window mood={mood} /></Suspense></Guard>
       <svg className="lg-rider" viewBox="496 312 232 194" aria-hidden="true"><Rider /></svg>
       <Link to="/" className="lg-logo"><Mark />GigKavach</Link>
       <main className="lg-desk">

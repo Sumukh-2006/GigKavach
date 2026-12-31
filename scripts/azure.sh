@@ -49,8 +49,8 @@ case "${1:-}" in
     healthy ;;
   start)
     az vm start -g $GROUP -n $VM -o none; allow_me; healthy
-    # The demo data is about "today", so it is made afresh each time.
-    $SSH "azureuser@$HOST" 'cd gigkavach && docker compose exec -T api-1 python -m db.seed --reset'
+    # The demo data is about "today", so it is made afresh each time. The scheduler checks every area when it starts, so live scores are back at once.
+    $SSH "azureuser@$HOST" 'cd gigkavach && docker compose exec -T api-1 python -m db.seed --reset && docker compose restart scheduler-1 scheduler-2 2>/dev/null'
     echo "On, with fresh demo data. Remember: azure.sh stop" ;;
   stop) az vm deallocate -g $GROUP -n $VM -o none; state ;;
   status) state ;;
