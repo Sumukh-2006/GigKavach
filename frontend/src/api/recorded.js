@@ -5,6 +5,26 @@
 let data = null;
 let stormStarted = 0;
 
+const SILENCE = 8000;
+
+/** Gives up when nothing arrives for a while, not after a fixed time, so a slow connection can still finish. */
+async function download() {
+  const stop = new AbortController();
+  let timer = setTimeout(() => stop.abort(), SILENCE);
+  try {
+    const response = await fetch(new URL('/recorded.json', window.location.origin), { signal: stop.signal });
+    if (!response.ok) throw new Error(String(response.status));
+    const decoder = new TextDecoder();
+    let text = '';
+    for (let reader = response.body.getReader(), next = await reader.read(); !next.done; next = await reader.read()) {
+      text += decoder.decode(next.value, { stream: true });
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), SILENCE);
+    }
+    return JSON.parse(text);
+  } finally { clearTimeout(timer); }
+}
+
 class NotRecorded extends Error {}
 
 export const recording = {
@@ -12,9 +32,9 @@ export const recording = {
   recordedAt: () => data?.recorded_at,
   stop: () => { data = null; },
   async start() {
-    const response = await fetch(new URL('/recorded.json', window.location.origin));
-    if (!response.ok) throw new Error('The recording could not be loaded.');
-    data = await response.json();
+    for (let tries = 1; data === null; tries += 1) {
+      try { data = await download(); } catch { if (tries === 3) throw new Error('The recording could not be loaded. Check your connection and try again.'); }
+    }
   },
   async answer(method, path) {
     if (method === 'POST' && path === '/demo/storm') { stormStarted = Date.now(); return { id: 'recorded' }; }
